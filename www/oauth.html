@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Givre Labo – connexion</title>
+<style>
+body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#4fb3e8;color:#0b2035;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box;text-align:center}
+a{display:inline-block;margin-top:18px;background:#0b2035;color:#fff;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:14px}
+</style>
+</head>
+<body>
+<div>
+  <h1 style="margin:0 0 8px">Connexion pCloud</h1>
+  <p id="msg">Retour vers Givre Labo…</p>
+  <a id="back" href="./" hidden>Retourner dans Givre Labo</a>
+</div>
+<script>
+// Le jeton arrive après le « # » : il n'est jamais envoyé au serveur qui héberge cette page.
+// Cette page le transmet tel quel à l'application, puis l'efface de l'historique.
+(function () {
+  var frag = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+  var p = new URLSearchParams(frag);
+  var state = p.get("state") || "";
+  var back = document.getElementById("back");
+  if (!frag) { document.getElementById("msg").textContent = "Aucune réponse de pCloud."; back.hidden = false; return; }
+  if (state.indexOf("a.") === 0) {
+    var target = "fr.givre.labo://oauth?" + frag;
+    back.href = target;
+    back.hidden = false;
+    document.getElementById("msg").textContent = "Touchez le bouton si l'application ne s'ouvre pas toute seule.";
+    location.href = target;
+  } else {
+    location.replace("./#oauth&" + frag);
+  }
+})();
+</script>
+</body>
+</html>

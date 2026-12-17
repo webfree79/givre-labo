@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Givre Labo</string>
+    <string name="title_activity_main">Givre Labo</string>
+    <string name="package_name">fr.givre.labo</string>
+    <string name="custom_url_scheme">fr.givre.labo</string>
+</resources>

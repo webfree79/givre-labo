@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4fb3e8">
+<meta name="referrer" content="no-referrer">
+<title>Givre Labo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--sky:#4fb3e8;--skyd:light-dark(#2f97d0,#6cc3f0);--bg:light-dark(#fff,#0b1726);--card:light-dark(#f3f8fc,#13243a);--line:light-dark(#e1ebf3,#1f3550);--ink:light-dark(#10223a,#e8f1f9);--mute:light-dark(#5b6b80,#93a6bd);--or:#ff7a1a;--red:light-dark(#d93025,#ff6b5e);--ok:#1fbf6a;--band:light-dark(#4fb3e8,#123b5c);--bandink:light-dark(#0b2035,#e8f4fc)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.hide{display:none!important}
+header{background:var(--band);color:var(--bandink);padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+.top{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
+h1{font-size:30px;margin:0;letter-spacing:-.5px}
+h2{font-size:22px;margin:18px 0 8px}
+.pill{margin-left:auto;font-size:13px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.35);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#9aa7b4}.pill.ok i{background:var(--ok)}.pill.wait i{background:var(--or)}.pill.err i{background:var(--red)}
+.sub{max-width:760px;margin:8px auto 0;font-size:14px;opacity:.85}
+main{max-width:760px;margin:0 auto;padding:8px 16px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 120px 70px auto;gap:8px;margin:12px 0}
+.add input,.add select,.f input,.f select{background:var(--card);border:1.5px solid transparent;border-radius:12px;padding:10px 12px;min-height:48px;font-size:16px;width:100%}
+@media(max-width:520px){.add{grid-template-columns:minmax(0,1fr) 70px auto}.add #addName{grid-column:1/-1}}
+.btn{background:var(--ink);color:var(--bg);border-radius:12px;padding:0 16px;min-height:48px;font-weight:600}
+.btn.sky{background:var(--sky);color:#0b2035}.btn.ghost{background:var(--card);color:var(--ink)}.btn.red{background:none;color:var(--red)}
+.btn:disabled{opacity:.5}
+ul{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.info{flex:1;text-align:left}.info strong{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.info span{font-size:13.5px;color:var(--mute)}
+.qty{display:flex;align-items:center;background:var(--card);border-radius:12px}.qty button{width:44px;height:44px;font-size:22px;color:var(--skyd)}.qty b{min-width:24px;text-align:center}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin:10px 0}
+.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:4px 10px;font-size:14.5px}.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.step .s{font-size:18px}.step small{display:block;color:var(--mute);overflow-wrap:anywhere}.step em{font-style:normal;color:var(--mute);font-size:13px}
+.verdict{font-weight:700;font-size:17px;margin:12px 0}.verdict.ok{color:var(--ok)}.verdict.ko{color:var(--red)}
+.f{display:grid;gap:10px}.f label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.hint{font-size:13.5px;color:var(--mute)}
+.empty{color:var(--mute);text-align:center;padding:32px 8px}
+.log li{font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}.log time{color:var(--mute);margin-right:6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;padding:10px 2px;font-size:12.5px;font-weight:600;color:var(--mute);border-radius:12px;min-height:52px}
+nav button[aria-pressed=true]{color:var(--ink);background:var(--card)}
+.scrim{position:fixed;inset:0;background:rgba(5,15,28,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:620px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;z-index:30;max-width:calc(100% - 24px);font-size:14.5px}
+textarea{width:100%;min-height:120px;background:var(--card);border:0;border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,monospace;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Givre Labo</h1><span class="pill" id="pill"><i></i><span>Démarrage…</span></span></div>
+  <p class="sub" id="who"></p>
+</header>
+
+<main id="v-stock">
+  <form class="add" id="addForm">
+    <input id="addName" placeholder="Produit de test" required autocomplete="off">
+    <select id="addLieu"><option>Congélateur</option><option>Réfrigérateur</option><option>Réserve</option></select>
+    <input id="addQty" type="number" inputmode="numeric" min="1" value="1" aria-label="Quantité">
+    <button class="btn sky">Ajouter</button>
+  </form>
+  <ul id="list"></ul>
+</main>
+
+<main id="v-trash" class="hide">
+  <h2>Corbeille</h2>
+  <p class="hint">Les produits supprimés restent ici avec leur historique. Restaurer les remet dans le stock sur tous les appareils.</p>
+  <ul id="trash"></ul>
+</main>
+
+<main id="v-sync" class="hide">
+  <h2>Synchronisation</h2>
+  <div class="card"><dl class="kv" id="syncInfo"></dl></div>
+  <div class="acts"><button class="btn sky" id="syncNow">Synchroniser maintenant</button><button class="btn ghost" id="snapNow">Créer un instantané</button></div>
+  <h2>Instantanés sur pCloud</h2>
+  <p class="hint">Fichiers datés du dossier Givre-Labo/sauvegardes, indépendants de l'historique de pCloud. Un instantané est créé automatiquement chaque jour.</p>
+  <ul id="snaps"><li class="empty">Synchronisez pour afficher la liste.</li></ul>
+  <h2>Export et import</h2>
+  <div class="acts"><button class="btn ghost" id="exportBtn">Exporter</button><label class="btn ghost" style="display:grid;place-items:center">Importer un export<input type="file" id="importIn" accept="application/json,.json" class="hide"></label></div>
+  <textarea id="exportBox" class="hide" readonly></textarea>
+  <h2>Historique des mouvements</h2>
+  <ul class="log" id="log"></ul>
+</main>
+
+<main id="v-probe" class="hide">
+  <h2>Sonde pCloud</h2>
+  <p class="hint">Vérifie dans cet environnement (APK ou navigateur) la connexion, l'écriture et la relecture d'un fichier dans pCloud, avec ton vrai compte. Rien n'est supposé : chaque étape affiche son résultat réel.</p>
+  <div class="acts"><button class="btn sky" id="probeBtn">Lancer la sonde</button><button class="btn ghost hide" id="probeCopy">Copier le rapport</button></div>
+  <div id="probeOut"></div>
+</main>
+
+<main id="v-set" class="hide">
+  <h2>Cet appareil</h2>
+  <form class="f" id="nameForm"><label>Nom affiché aux autres<input id="devName" maxlength="40" placeholder="Téléphone de Marie"></label></form>
+  <div class="card"><dl class="kv" id="devInfo"></dl></div>
+  <h2>Compte pCloud</h2>
+  <form class="f" id="cfgForm">
+    <label>Identifiant client pCloud (public, pas un secret)<input id="cfgClient" autocomplete="off" inputmode="text"></label>
+    <label>Adresse de la page de retour (oauth.html)<input id="cfgRedirect" autocomplete="off" inputmode="url" placeholder="https://…/oauth.html"></label>
+  </form>
+  <div class="acts"><button class="btn sky" id="loginBtn">Se connecter à pCloud</button><button class="btn red hide" id="logoutBtn">Se déconnecter</button></div>
+  <h2>Simuler un nouveau téléphone</h2>
+  <p class="hint">Efface toutes les données locales et crée un nouvel identifiant d'installation, comme une réinstallation. Les données publiées sur pCloud ne sont pas touchées. Sert au test F5.</p>
+  <button class="btn red" id="resetBtn">Réinitialiser cette installation</button>
+</main>
+
+<nav id="nav">
+  <button data-v="stock" aria-pressed="true">Stock</button>
+  <button data-v="trash" aria-pressed="false">Corbeille</button>
+  <button data-v="sync" aria-pressed="false">Synchro</button>
+  <button data-v="probe" aria-pressed="false">Sonde</button>
+  <button data-v="set" aria-pressed="false">Réglages</button>
+</nav>
+<div id="scrim" class="scrim hide"><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast hide" role="status"></div>
+<script src="capacitor.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

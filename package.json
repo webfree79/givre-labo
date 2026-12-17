@@ -1,0 +1,20 @@
+{
+  "name": "givre-labo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Givre Labo : sonde pCloud et prototype de synchronisation familiale",
+  "scripts": {
+    "test": "node tests/merge.test.mjs",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}
