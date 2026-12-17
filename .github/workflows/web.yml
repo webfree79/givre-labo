@@ -1,0 +1,59 @@
+name: Compiler l'APK Android
+
+# Compile l'application Android et la propose en téléchargement (onglet Actions > dernière exécution).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Tests du moteur de synchronisation
+        run: |
+          npm ci
+          npm test
+
+      - name: Écrire config.js (identifiant client public et adresse de retour)
+        env:
+          CLIENT_ID: ${{ vars.PCLOUD_CLIENT_ID }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          [[ "$CLIENT_ID" =~ ^[A-Za-z0-9]*$ ]] || { echo "PCLOUD_CLIENT_ID invalide"; exit 1; }
+          echo "export const CONFIG = { clientId: \"${CLIENT_ID}\", redirect: \"https://${OWNER,,}.github.io/${REPO}/oauth.html\" };" > www/config.js
+
+      - name: Copier la web app dans le projet Android
+        run: |
+          cp node_modules/@capacitor/core/dist/capacitor.js www/capacitor.js
+          npx cap sync android
+
+      - name: Compiler
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: givre-labo-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
