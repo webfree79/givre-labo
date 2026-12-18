@@ -48,6 +48,7 @@ header svg.frost{position:absolute;right:-30px;top:-20px;width:190px;opacity:.22
 .stats .num{font-size:38px;font-weight:700;display:block}
 .stats small{font-size:13px;font-weight:500;opacity:.85}
 .stats button[aria-pressed=true] small{text-decoration:underline;text-underline-offset:3px}
+.val{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;max-width:760px;margin:12px auto 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.3);font-size:14px;font-weight:500;text-align:left;min-height:44px}.val b{font-family:Outfit,system-ui,sans-serif;font-size:17px;font-weight:700}.val span:last-child{font-weight:600;white-space:nowrap}
 .stats .warn .num{color:light-dark(#b34a00,#ffa25c)}.stats .bad .num{color:light-dark(#a3190f,#ff8a80)}
 </style>
 <header>
@@ -63,6 +64,7 @@ header svg.frost{position:absolute;right:-30px;top:-20px;width:190px;opacity:.22
     <button data-f="soon" class="warn"><span class="num" id="nSoon">0</span><small>à consommer vite</small></button>
     <button data-f="exp" class="bad"><span class="num" id="nExp">0</span><small>périmés</small></button>
   </div>
+  <button class="val" id="val"></button>
 </header>
 
 <style>
@@ -114,7 +116,34 @@ main{max-width:760px;margin:0 auto;padding:14px 16px}
 .h2row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
 .h2row h2{font-size:28px}
 .link{color:var(--skyd);font-weight:600;font-size:14.5px;padding:10px 4px}
+#repBack{flex:none;min-height:44px;padding:0 16px;border:1.5px solid var(--mute)}
+.rep{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:8px}
+.rep th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:600;padding:8px 4px;border-bottom:2px solid var(--sky)}
+.rep td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.rep tbody tr{cursor:pointer}
+.rep .n{text-align:right;white-space:nowrap}
+.rep small{display:block;color:var(--mute);font-size:12.5px}
+.rep tfoot td{font-weight:700;font-family:Outfit,system-ui,sans-serif;font-size:18px;border-bottom:0;padding-top:12px}
+.prt{display:none}
+@media print{
+  @page{margin:14mm}
+  :root{color-scheme:light}
+  body{background:#fff;color:#000;padding:0;font-size:11pt}
+  header,nav,#stockView,#shopView,#scrim,#toast,.noprint{display:none!important}
+  #repView{display:block!important;max-width:none;padding:0}
+  .prt{display:block}.prt h1{font-size:20pt;margin:0 0 4pt}.prt p{margin:0 0 10pt;font-size:10pt}
+  .rep{font-size:10pt}.rep th{color:#000;border-bottom:1.5pt solid #000}.rep td{border-bottom:.5pt solid #999}.rep small{color:#333}.rep tr{break-inside:avoid}
+  .rep tfoot td{font-size:13pt;border-top:1.5pt solid #000}
+}
 </style>
+<main id="repView" class="hide">
+  <div class="prt"><h1>Inventaire du congélateur</h1><p id="prtSub"></p></div>
+  <div class="h2row noprint"><h2>Inventaire valorisé</h2><button class="btn ghost" id="repBack">‹ Stock</button></div>
+  <p class="hint noprint" id="repSub" style="margin:0"></p>
+  <div id="repBody"></div>
+  <div class="acts noprint"><button class="btn sky" id="repPdf">Exporter en PDF</button></div>
+  <p class="hint noprint">Le PDF reprend le lieu affiché (ou « Tout »). Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF », puis envoyez-le à votre assurance.</p>
+</main>
 <main id="shopView" class="hide">
   <div class="h2row"><h2>Liste de courses</h2><button class="link" id="clearDone">Retirer les cochés</button></div>
   <form class="add" id="shopForm"><input id="shopIn" placeholder="Ajouter un article…" autocomplete="off" enterkeyhint="done"><button class="btn sky" aria-label="Ajouter">+</button></form>
@@ -155,6 +184,7 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 .stepper button{width:48px;height:48px;font-size:22px;color:var(--skyd)}
 .stepper input{text-align:center;background:none!important;border:0!important;padding:0!important}
 .acts{display:flex;gap:10px;margin-top:16px}.acts .btn{flex:1}
+.btn.red{background:var(--red);color:var(--bg)}
 .acts .danger{flex:none;background:none;color:var(--red);padding:0 10px}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
 .busy{text-align:center;padding:30px 0 20px}
@@ -172,6 +202,7 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 .zc{display:flex;align-items:center;background:var(--bg);border-radius:99px;padding:2px 2px 2px 12px;font-size:14px}.zc button{width:32px;height:32px;color:var(--mute)}
 .zch form{flex:1 1 140px}.zch form input{width:100%;background:none;border:1.5px dashed var(--line);border-radius:99px;padding:6px 12px;min-height:38px;font-size:15px}
 .qz{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}.qz button{background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px;min-height:36px}.qz button[aria-pressed=true]{background:var(--sky);color:#0b2035}
+.paid{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:light-dark(#fff1e6,#3a2412);color:var(--ink);font-size:13.5px;line-height:1.4}.paid b:first-child{display:block;color:light-dark(#b34a00,#ffa25c);font-size:14px;margin-bottom:2px}
 .need{display:block;font-style:normal;font-size:12px;font-weight:600;color:light-dark(#b34a00,#ffa25c);margin-top:4px}
 .cam{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
@@ -191,11 +222,13 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 <script type="module">
 import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js";
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
-const VERSION="1.2.2";
+import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
+import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
+const VERSION="1.4.1";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
-const CATS=[["viande","Viande","🥩",9],["volaille","Volaille","🍗",9],["poisson","Poisson & mer","🐟",6],["legumes","Légumes","🥦",12],["fruits","Fruits","🍓",10],["plats","Plats préparés","🍲",6],["apero","Apéritif","🍢",6],["pain","Pain & viennoiserie","🥐",3],["dessert","Desserts & glaces","🍨",6],["laitier","Crèmerie","🧀",4],["sauce","Sauces & bases","🫙",6],["boisson","Boissons","🧃",12],["autre","Autre","📦",6]];
+const CATS=[["viande","Viande","🥩",9],["volaille","Volaille","🍗",9],["poisson","Poisson & mer","🐟",6],["legumes","Légumes","🥦",12],["feculents","Féculents","🍟",12],["fruits","Fruits","🍓",10],["plats","Plats préparés","🍲",6],["apero","Apéritif","🍢",6],["pain","Pain & viennoiserie","🥐",3],["dessert","Desserts & glaces","🍨",6],["laitier","Crèmerie","🧀",4],["sauce","Sauces & bases","🫙",6],["boisson","Boissons","🧃",12],["autre","Autre","📦",6]];
 const CAT=Object.fromEntries(CATS.map(c=>[c[0],{n:c[1],e:c[2],m:c[3]}]));
 const KINDS=[["freezer","Congélateur"],["fridge","Réfrigérateur"],["pantry","Réserve / placard"],["cellar","Cave"]];
 const DEF=[{id:"congel",name:"Congélateur",kind:"freezer",zones:[],o:0},{id:"frigo",name:"Réfrigérateur",kind:"fridge",zones:[],o:1}];
@@ -210,6 +243,20 @@ const days=s=>s?Math.round((parse(s)-parse(today()))/864e5):null;
 const fmt=s=>{const d=parse(s);return d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:d.getFullYear()!==new Date().getFullYear()?"numeric":undefined})};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const normCat=c=>CAT[c]?c:"autre";
+const num=v=>{const n=parseFloat(String(v??"").replace(",",".").replace(/[^\d.]/g,""));return isFinite(n)&&n>0?Math.round(n*100)/100:0};
+const eur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+const pv=p=>p?String(p).replace(".",","):"";
+const plain=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+// Féculents : 0 = toujours féculent (frites…), 1 = féculent aussi s'il était rangé en plat préparé
+const FEC=[[/\bfrites?\b/,0],[/\bpotatoes?\b/,0],[/pommes? dauphines?/,1],[/pommes? noisettes?/,1],[/pommes? duchesses?/,1],[/croquettes? de pommes? de terre/,1],[/\brostis?\b/,1],[/galettes? de pommes? de terre/,1],[/puree de pommes? de terre/,1],[/gratin dauphinois/,1]];
+const VEG=[[/carott/,"🥕"],[/champignon|cepe|girolle|morille|pleurote/,"🍄"],[/chou-? ?fleur|brocoli|romanesco/,"🥦"],[/epinard|blette|oseille|salade|laitue|mache|roquette|\bchoux?\b|poireau|endive/,"🥬"],[/\bmais\b/,"🌽"],[/petits? pois|haricots? verts?|pois gourmands?|\bfeves?\b|edamame/,"🫛"],[/haricot|lentille|pois chiche|flageolet/,"🫘"],[/poivron/,"🫑"],[/piment/,"🌶️"],[/tomate/,"🍅"],[/courgette|concombre|cornichon/,"🥒"],[/aubergine/,"🍆"],[/oignon|echalote/,"🧅"],[/\bail\b/,"🧄"],[/pommes? de terre|patate/,"🥔"],[/potiron|citrouille|courge|butternut|potimarron/,"🎃"],[/avocat/,"🥑"],[/gingembre/,"🫚"],[/olive/,"🫒"]];
+// Icône au plus près de l'aliment : légumes selon leur nom ; féculents : frites (frites, potatoes,
+// dauphines, noisettes…) ou pomme de terre (purée, gratin, röstis…).
+const icon=i=>{const c=CAT[i.cat]||CAT.autre,n=plain(i.name);
+  if(i.cat==="legumes"){const r=VEG.find(([re])=>re.test(n));return r?r[1]:c.e}
+  if(i.cat==="feculents")return /puree|gratin|\brostis?\b|galette|pommes? de terre vapeur|pommes? de terre|patate/.test(n)&&!/frite|potatoe|dauphine|noisette|duchesse|croquette/.test(n)?"🥔":"🍟";
+  return c.e};
+const fecOf=v=>{if(!v||!v.name||v.cat==="feculents")return false;const n=plain(v.name);if(/ et | avec |&|\+|,/.test(n))return false;const r=FEC.find(([re])=>re.test(n));return !!r&&(v.cat==="legumes"||v.cat==="autre"||(r[1]===1&&v.cat==="plats"))};
 
 /* ---------- état et stockage : journal de mouvements dans IndexedDB ---------- */
 // Chaque modification devient un « mouvement » (voir sync.js). L'état affiché est recalculé
@@ -268,9 +315,13 @@ async function boot(){
   for(const o of OPS)observe(DEV.clock,o.h);
   DEV.sync=Object.assign(freshSync(),DEV.sync||{});
   READY=true;rebuild();setSync("loc","Sur cet appareil");render();
+  migrateFec();
   try{const c=await finishLogin();if(c){DEV.sync=freshSync();await idb.set("dev",DEV);toast("Dropbox connecté : synchronisation en cours");}}catch(e){toast(e.message)}
   sync();
 }
+function migrateFec(){let done=false;try{done=localStorage.getItem("givre-fec")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-fec","1")}catch{}
+  let n=0;for(const col of ["items","catalog"])for(const [id,v] of [...S[col].entries()])if(fecOf(v)){put(col,id,{...v,cat:"feculents"});if(col==="items")n++}
+  if(n)toast(`${n} produit${n>1?"s":""} reclassé${n>1?"s":""} en Féculents`)}
 /* ---------- synchronisation familiale (un fichier par appareil, voir sync.js) ---------- */
 const freshSync=()=>({uploadedOwn:-1,fileSeen:{},devs:{},lastSync:0,lastSnap:"",ready:false,nameDirty:false,error:""});
 const hm=(d=new Date())=>d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -342,6 +393,13 @@ function render(){
   let rows=(ui.f==="soon"?soon:ui.f==="exp"?exp:all).filter(i=>(!ui.cat||i.cat===ui.cat)&&(!q||(i.name+" "+(i.zone||"")+" "+(i.note||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
   const s=$("#sort").value;
   const po=id=>String(places().findIndex(p=>p.id===id)).padStart(3,"0");
+  const tot=all.reduce((t,i)=>t+num(i.price)*(Number(i.qty)||0),0);
+  $("#val").innerHTML=`<span>Valeur estimée <b>${eur(tot)}</b></span><span>Inventaire assurance ›</span>`;
+  const rr=[...all].sort((a,b)=>po(a.loc).localeCompare(po(b.loc))||(a.zone||"~").localeCompare(b.zone||"~","fr",{numeric:true})||a.name.localeCompare(b.name,"fr"));
+  const miss=all.filter(i=>!num(i.price)).length,dstr=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+  $("#repSub").textContent=`${AL?"Tous les lieux":pname(ui.loc)} · état au ${dstr} · ${all.length} produit${all.length>1?"s":""}${miss?` · ${miss} sans prix (touchez une ligne pour l'ajouter)`:""}`;
+  $("#prtSub").textContent=`${AL?"Tous les lieux":pname(ui.loc)} · état au ${dstr} · ${all.length} produit${all.length>1?"s":""} · valeur estimée ${eur(tot)}${miss?` (${miss} produit${miss>1?"s":""} sans prix)`:""}`;
+  $("#repBody").innerHTML=rr.length?`<table class="rep"><thead><tr><th>Produit</th><th class="n">Qté</th><th class="n">P.U.</th><th class="n">Total</th></tr></thead><tbody>${rr.map(i=>{const p=num(i.price),q=Number(i.qty)||0;const sm=[pname(i.loc)+(i.zone?" · "+i.zone:""),i.size,i.added?"acheté le "+fmt(i.added):"",i.note].filter(Boolean).map(esc).join(" · ");return `<tr data-id="${esc(i.id)}"><td>${esc(i.name)}<small>${sm}</small></td><td class="n">${q}</td><td class="n">${p?eur(p):"—"}</td><td class="n">${p?eur(p*q):"—"}</td></tr>`}).join("")}</tbody><tfoot><tr><td colspan="3">Total estimé</td><td class="n">${eur(tot)}</td></tr></tfoot></table>`:`<p class="empty">Aucun produit dans ce lieu.</p>`;
   rows.sort(s==="zone"?(a,b)=>(po(a.loc)+"|"+(a.zone||"~")).localeCompare(po(b.loc)+"|"+(b.zone||"~"),"fr",{numeric:true})||(a.exp||"9999").localeCompare(b.exp||"9999"):s==="name"?(a,b)=>a.name.localeCompare(b.name,"fr"):s==="new"?(a,b)=>(b.added||"").localeCompare(a.added||"")||(b.t||0)-(a.t||0):(a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999")||a.name.localeCompare(b.name,"fr"));
   let lastG=null;const gc={};if(s==="zone")rows.forEach(i=>{const k=(AL?pname(i.loc)+" · ":"")+(i.zone||"Non rangé");gc[k]=(gc[k]||0)+1});
   $("#list").innerHTML=rows.length?rows.map(i=>{
@@ -349,14 +407,14 @@ function render(){
     const st=state(i),n=days(i.exp),c=CAT[i.cat]||CAT.autre;
     const dl=i.exp?(n<0?`<em class="x">Périmé depuis ${-n} j</em>`:n===0?`<em class="w">Aujourd'hui</em>`:n<=7?`<em class="w">Dans ${n} j</em>`:(i.est?"≈ ":"")+fmt(i.exp)):"Sans date";
     const sub=[i.size,AL?pname(i.loc):"",s==="zone"?"":i.zone?"📍 "+i.zone:""].filter(Boolean).map(esc).join(" · ");
-    return head+`<li class="row" data-id="${esc(i.id)}"><span class="ic">${c.e}<b class="${st}"></b></span><button class="info" data-edit><strong>${esc(i.name)}</strong><span>${sub?sub+" · ":""}${dl}</span></button><span class="qty"><button data-d="-1" aria-label="Retirer un">−</button><span>${Number(i.qty)||0}</span><button data-d="1" aria-label="Ajouter un">+</button></span></li>`}).join("")
+    return head+`<li class="row" data-id="${esc(i.id)}"><span class="ic">${icon(i)}<b class="${st}"></b></span><button class="info" data-edit><strong>${esc(i.name)}</strong><span>${sub?sub+" · ":""}${dl}</span></button><span class="qty"><button data-d="-1" aria-label="Retirer un">−</button><span>${Number(i.qty)||0}</span><button data-d="1" aria-label="Ajouter un">+</button></span></li>`}).join("")
   :S.items.size?`<li class="empty">Aucun produit ne correspond.</li>`
   :`<li class="empty"><h3>${AL?"Aucun produit":esc(pname(ui.loc))+" : vide"}</h3>${places().length<3&&!S.places.size?`Plusieurs congélateurs ou une réserve ? Réglez vos lieux et tiroirs avec ⚙ en haut.<br><br>`:""}Ajoutez vos produits en photographiant un code-barres, un emballage ou directement votre facture Thiriet, Picard, Toupargel…<div class="big"><button class="btn sky" data-go="invoice">Importer une facture</button><button class="btn ghost" data-go="scan">Scanner un produit</button></div></li>`;
   const sh=[...S.shop.entries()].map(([id,v])=>({id,...v})).sort((a,b)=>(a.done-b.done)||(b.t||0)-(a.t||0));
   const todo=sh.filter(x=>!x.done).length;
   $("#shopN").textContent=todo;$("#shopN").classList.toggle("hide",!todo);
   $("#shopList").innerHTML=sh.length?sh.map(x=>`<li class="shop${x.done?" done":""}" data-id="${esc(x.id)}"><input type="checkbox" id="s_${esc(x.id)}" ${x.done?"checked":""}><label for="s_${esc(x.id)}">${esc(x.name)}${x.qty>1?` <span style="color:var(--mute)">×${esc(x.qty)}</span>`:""}</label><button aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Rien à acheter. Les produits terminés dans le stock peuvent être ajoutés ici en un geste.</li>`;
-  $("#stockView").classList.toggle("hide",ui.tab!=="stock");$("#shopView").classList.toggle("hide",ui.tab!=="shop");
+  $("#stockView").classList.toggle("hide",ui.tab!=="stock");$("#shopView").classList.toggle("hide",ui.tab!=="shop");$("#repView").classList.toggle("hide",ui.tab!=="report");
   $("#tabStock").setAttribute("aria-pressed",ui.tab==="stock");$("#tabShop").setAttribute("aria-pressed",ui.tab==="shop");
 }
 
@@ -378,14 +436,14 @@ const icoCam=`<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke
 const icoBar=`<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>`;
 const icoDoc=`<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l4 4v16H6z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>`;
 const icoPen=`<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>`;
-function addMenu(){const ai=!!aiCfg().key,need=`<em class="need">Lecture IA · à activer dans les réglages</em>`;open(`<h3>Ajouter</h3><div class="opts">
+function addMenu(){const ai=!!aiCfg().key,need=`<em class="need">Lecture des photos · à régler dans les réglages</em>`;open(`<h3>Ajouter</h3><div class="opts">
 <button class="opt" data-go="scan">${icoBar}<strong>Code-barres</strong><span>Scan en direct avec la caméra, le produit est reconnu</span></button>
 <button class="opt" data-go="photo">${icoCam}<strong>Photo du produit</strong><span>Nom, poids et date lus sur l'emballage</span>${ai?"":need}</button>
 <button class="opt wide" data-go="invoice">${icoDoc}<span><strong style="display:block;color:var(--ink)">Facture ou bon de livraison</strong>Thiriet, Picard, Toupargel, Agrigel, ticket de caisse… tout est listé d'un coup${ai?"":"<br>"+need}</span></button>
 <button class="opt wide" data-go="manual">${icoPen}<span><strong style="display:block;color:var(--ink)">Saisie manuelle</strong>Pour les restes et préparations maison</span></button></div>`)}
 
 function form(it={},id=null){
-  const v={name:"",cat:"autre",qty:1,size:"",loc:ui.loc==="all"?places()[0].id:ui.loc,zone:"",exp:"",code:"",note:"",...it};
+  const v={name:"",cat:"autre",qty:1,size:"",price:"",loc:ui.loc==="all"?places()[0].id:ui.loc,zone:"",exp:"",code:"",note:"",...it};
   v.loc=(place(v.loc)||places()[0]).id;
   open(`<h3>${id?"Modifier":"Nouveau produit"}</h3><form class="f" id="itemForm">
 <label class="full">Nom<input name="name" required value="${esc(v.name)}" placeholder="Ex. Bœuf bourguignon maison" autocomplete="off"></label>
@@ -396,6 +454,7 @@ function form(it={},id=null){
 <label>Emplacement<input name="zone" list="zl" value="${esc(v.zone)}" placeholder="Tiroir 2" autocomplete="off"><datalist id="zl"></datalist></label>
 <div class="qz" id="qz"></div>
 <label>À consommer avant<input name="exp" type="date" value="${esc(v.exp)}"></label>
+<label>Prix unitaire (€)<input name="price" inputmode="decimal" value="${esc(pv(v.price))}" placeholder="Facultatif" autocomplete="off"></label>
 <label class="full">Note<input name="note" value="${esc(v.note)}" placeholder="Facultatif"></label>
 <label class="full">Code-barres<input name="code" inputmode="numeric" value="${esc(v.code)}" placeholder="Facultatif"></label>
 </form>${v.est?`<p class="hint">≈ Date estimée selon la durée de conservation habituelle au congélateur.</p>`:""}
@@ -405,10 +464,10 @@ function form(it={},id=null){
     if(!o.name.trim()){$("#itemForm [name=name]").focus();return}
     const keepEst=v.est&&o.exp===v.exp;
     if(!o.exp&&isFz(o.loc)){o.exp=addMonths(today(),CAT[o.cat].m);o.est=true}else o.est=!!keepEst;
-    const data={name:o.name.trim(),cat:o.cat,qty:Math.max(0,parseInt(o.qty)||0),size:o.size.trim(),loc:o.loc,zone:o.zone.trim(),exp:o.exp,est:o.est,code:o.code.trim(),note:o.note.trim(),added:v.added||today(),t:v.t||Date.now()};
+    const data={name:o.name.trim(),cat:o.cat,qty:Math.max(0,parseInt(o.qty)||0),size:o.size.trim(),price:num(o.price),loc:o.loc,zone:o.zone.trim(),exp:o.exp,est:o.est,code:o.code.trim(),note:o.note.trim(),added:v.added||today(),t:v.t||Date.now()};
     put("items",id||uid(),data);
     const ck=(data.code.replace(/\D/g,"")||data.code.replace(/[^\w-]/g,"")).slice(0,60);
-    if(ck)put("catalog",ck,{name:data.name,cat:data.cat,size:data.size});
+    if(ck)put("catalog",ck,{name:data.name,cat:data.cat,size:data.size,price:data.price});
     close();toast(id?"Modifié":"Ajouté : "+pname(data.loc)+(data.zone?" · "+data.zone:""));
   };
   const ls=sheet.querySelector("[name=loc]"),zi=sheet.querySelector("[name=zone]");
@@ -420,6 +479,11 @@ function form(it={},id=null){
   if(id)sheet.querySelector("[data-del]").onclick=()=>{close();remove(id,false)};
 }
 function remove(id,used){const it=S.items.get(id);if(!it)return;
+  open(`<h3>Retirer « ${esc(it.name)} » ?</h3><p class="hint" style="margin:-8px 0 0">${esc(pname(pid(it)))}${it.zone?" · "+esc(it.zone):""} — le produit ira dans la corbeille, d'où vous pourrez le restaurer.</p><div class="acts"><button class="btn ghost" data-close>Annuler</button><button class="btn red" data-ok>Retirer</button></div>`);
+  sheet.querySelector("[data-close]").onclick=close;
+  sheet.querySelector("[data-ok]").onclick=()=>{close();removeNow(id,used)};
+}
+function removeNow(id,used){const it=S.items.get(id);if(!it)return;
   del("items",id,used&&it.qty>0?[{t:"mv",item:"i:"+id,d:-it.qty}]:[]);
   toast(used?`« ${it.name} » terminé`:`« ${it.name} » mis à la corbeille`,[["Annuler",()=>put("items",id,it)],["+ Courses",()=>addShop(it.name)]])}
 function addShop(name,qty=1){const n=name.trim();if(!n)return;const ex=[...S.shop.entries()].find(([,v])=>!v.done&&v.name.toLowerCase()===n.toLowerCase());if(ex){put("shop",ex[0],{...ex[1],qty:(ex[1].qty||1)+qty})}else put("shop",uid(),{name:n,qty,done:false,t:Date.now()})}
@@ -427,27 +491,17 @@ function addShop(name,qty=1){const n=name.trim();if(!n)return;const ex=[...S.sho
 /* ---------- images, barcode, Claude ---------- */
 async function shrink(file,max=1600){try{const bm=await createImageBitmap(file);const k=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",.85))}catch{return file}}
 const gtin=s=>{s=String(s||"").trim();const m=s.match(/\/01\/(\d{8,14})/);return m?m[1]:s};
-// Lecture de photos par IA : facultative, avec la clé API de l'utilisateur, gardée sur cet appareil.
-const aiCfg=()=>{try{return JSON.parse(localStorage.getItem("givre-ai")||"{}")}catch{return{}}};
-const b64=blob=>new Promise((ok,ko)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(",")[1]);f.onerror=()=>ko(f.error);f.readAsDataURL(blob)});
-async function ask(prompt,blobs){
-  const c=aiCfg();if(!c.key)throw{code:"no_key"};
-  const content=[...await Promise.all(blobs.map(async b=>({type:"image",source:{type:"base64",media_type:/^image\/(jpeg|png|webp|gif)$/.test(b.type)?b.type:"image/jpeg",data:await b64(b)}}))),{type:"text",text:prompt}];
-  let r;
-  try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content}]})})}
-  catch{throw{code:"offline"}}
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw{code:r.status===401||r.status===403?"bad_key":r.status===429?"rate_limited":"api",message:j.error&&j.error.message};
-  const t=(j.content||[]).map(x=>x.text||"").join(""),m=t.match(/\{[\s\S]*\}/);
-  if(!m)throw{code:"parse"};return JSON.parse(m[0]);
-}
+// Lecture de photos par IA : facultative, avec le service et la clé choisis par l'utilisateur (voir ai.js).
+const aiCfg=()=>activeAI();
+const ask=askAI;
 const catList=CATS.map(c=>c[0]).join(", ");
+const catHint=` ("feculents" pour frites, potatoes, pommes dauphines, noisettes ou duchesses, croquettes, röstis, galettes ou purée de pommes de terre, gratin dauphinois ; "legumes" pour les autres légumes)`;
 const PRODUCT=code=>`Tu reçois la photo d'un produit alimentaire (emballage, étiquette, code-barres) qu'on range au congélateur ou au réfrigérateur.${code?` Son code-barres est ${code}.`:""}
-Réponds uniquement par un objet JSON : {"name": nom court et naturel en français, marque comprise si visible (ex. "Lasagnes bolognaise Picard"), "cat": une valeur parmi [${catList}], "qty": nombre d'unités visibles (1 par défaut), "size": contenance lisible ("500 g", "4 parts", "1 L") ou "", "exp": date limite (DLC, DDM, "à consommer avant") au format AAAA-MM-JJ si lisible sinon "", "frozen": true si c'est un surgelé ou une glace, "code": chiffres du code-barres si lisibles sinon ""}.`;
+Réponds uniquement par un objet JSON : {"name": nom court et naturel en français, marque comprise si visible (ex. "Lasagnes bolognaise Picard"), "cat": une valeur parmi [${catList}]${catHint}, "qty": nombre d'unités visibles (1 par défaut), "size": contenance lisible ("500 g", "4 parts", "1 L") ou "", "exp": date limite (DLC, DDM, "à consommer avant") au format AAAA-MM-JJ si lisible sinon "", "frozen": true si c'est un surgelé ou une glace, "code": chiffres du code-barres si lisibles sinon ""}.`;
 const INVOICE=`Ces photos montrent une facture, un bon de livraison, un ticket de caisse ou une liste de courses (souvent de livreurs de surgelés comme Thiriet, Picard, Toupargel, Agrigel, Maximo, ou d'un supermarché).
 Liste chaque produit alimentaire acheté. Ignore frais de livraison, remises, bons de réduction, consignes, sous-totaux, TVA et totaux. Développe les abréviations des tickets en noms lisibles en français. Si un même produit apparaît sur plusieurs lignes, additionne les quantités.
-Réponds uniquement par un objet JSON : {"store": enseigne ou "", "date": date du document au format AAAA-MM-JJ ou "", "items": [{"name": nom du produit, "qty": nombre d'unités ou de colis achetés (entier), "size": contenance par unité ("1 kg", "6 pièces") ou "", "cat": une valeur parmi [${catList}], "frozen": true si surgelé ou glace}]}`;
-const failMsg=e=>{const c=e&&e.code;return c==="no_key"?"La lecture IA n'est pas activée (Réglages › Lecture des photos par IA).":c==="bad_key"?"Clé API refusée : vérifiez-la dans les réglages.":c==="rate_limited"?"Trop de demandes, réessayez dans un instant.":c==="offline"?"Pas de connexion Internet pour la lecture IA.":c==="api"?"Le service IA a répondu une erreur"+(e.message?" : "+e.message:"."):"La photo n'a pas pu être lue. Réessayez avec une image plus nette."};
+Réponds uniquement par un objet JSON : {"store": enseigne ou "", "date": date du document au format AAAA-MM-JJ ou "", "items": [{"name": nom du produit, "qty": nombre d'unités ou de colis achetés (entier), "size": contenance par unité ("1 kg", "6 pièces") ou "", "cat": une valeur parmi [${catList}]${catHint}, "frozen": true si surgelé ou glace, "price": prix unitaire TTC payé en euros (nombre décimal : montant de la ligne divisé par la quantité, remises propres à la ligne déduites) ou null si absent}]}`;
+const failMsg=e=>{const c=e&&e.code,n=PROVIDERS[activeAI().provider].name.replace(/ · payant$/,"");return c==="ocr"?"Le lecteur de texte n'a pas pu démarrer (connexion nécessaire au premier usage).":c==="no_key"?"La lecture IA n'est pas activée (Réglages › Lecture des photos).":c==="bad_key"?"Clé refusée par "+n+" : vérifiez-la dans les réglages.":c==="bad_model"?"Modèle inconnu chez "+n+" : choisissez-en un autre dans les réglages.":c==="rate_limited"?"Trop de demandes ou crédit épuisé chez "+n+", réessayez plus tard.":c==="offline"?"Pas de connexion Internet pour la lecture IA.":c==="blocked"?n+" refuse les appels venant d'une web app. Il fonctionnera dans l'application Android ; en attendant, choisissez un autre service.":c==="api"?n+" a répondu une erreur"+(e.message?" : "+e.message:"."):"La photo n'a pas pu être lue. Réessayez avec une image plus nette."};
 
 let pick=null;
 function photo(cb,{multi=false,camera=true}={}){pick=cb;const i=camera?$("#camIn"):$("#picIn");i.value="";i.click()}
@@ -458,7 +512,7 @@ function chooseSource(title,cb,multi){open(`<h3>${esc(title)}</h3><div class="op
   sheet.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>photo(cb,{camera:b.dataset.src==="cam"}))}
 
 // Recherche du produit : catalogue du foyer d'abord, puis la base gratuite Open Food Facts.
-const CATRULES=[["dessert",/ice-cream|glace|sorbet|dessert|cake|gateau|patisser/],["plats",/meals|plats|prepared|pizza|lasagn|quiche|ready|gratin/],["volaille",/poultr|chicken|poulet|volaille|turkey|dinde|duck|canard/],["poisson",/fish|poisson|seafood|shrimp|crevette|salmon|saumon|cod|cabillaud|mollus|crustace/],["viande",/meat|viande|beef|boeuf|pork|porc|lamb|agneau|veal|veau|sausage|saucisse|steak|minced|hache/],["pain",/bread|pain|viennoiser|croissant|brioche|baguette/],["apero",/aperitif|appetizer|amuse|snack/],["legumes",/vegetable|legume|potato|pomme-de-terre|fries|frites|spinach|epinard/],["fruits",/fruit|berr/],["laitier",/dair|cheese|fromage|yogurt|yaourt|butter|beurre|milk|lait|cream|creme/],["sauce",/sauce|condiment|broth|bouillon/],["boisson",/beverage|boisson|drink|juice|jus/]];
+const CATRULES=[["dessert",/ice-cream|glace|sorbet|dessert|cake|gateau|patisser/],["plats",/meals|plats|prepared|pizza|lasagn|quiche|ready/],["volaille",/poultr|chicken|poulet|volaille|turkey|dinde|duck|canard/],["poisson",/fish|poisson|seafood|shrimp|crevette|salmon|saumon|cod|cabillaud|mollus|crustace/],["viande",/meat|viande|beef|boeuf|pork|porc|lamb|agneau|veal|veau|sausage|saucisse|steak|minced|hache/],["pain",/bread|pain|viennoiser|croissant|brioche|baguette/],["apero",/aperitif|appetizer|amuse|snack/],["feculents",/fries|frites|potato|pomme-de-terre|puree|rosti|croquette/],["legumes",/vegetable|legume|spinach|epinard/],["fruits",/fruit|berr/],["laitier",/dair|cheese|fromage|yogurt|yaourt|butter|beurre|milk|lait|cream|creme/],["sauce",/sauce|condiment|broth|bouillon/],["boisson",/beverage|boisson|drink|juice|jus/]];
 const catFromTags=t=>(CATRULES.find(([,re])=>re.test(t))||["autre"])[0];
 async function off(code){
   if(!/^\d{8,14}$/.test(code)||!navigator.onLine)return null;
@@ -513,23 +567,33 @@ async function fromProductPhoto(files,mode){
   const file=files[0];
   if(mode==="scan"){busy("Lecture du code-barres…");const code=await decode(file);if(code)return handleCode(code);
     if(!aiCfg().key){form();toast("Code-barres illisible : essayez le scan en direct ou saisissez le code");return}}
-  busy("Lecture de l'emballage…","Lecture IA de la photo");
-  try{const r=await ask(PRODUCT(""),[await shrink(file)]);
+  busy("Lecture de l'emballage…",isLocal()?"Lecture sur l'appareil, sans IA":"Lecture IA de la photo");
+  try{let r;
+    if(isLocal()){const prog=ocrBusy("Lecture de l'emballage…");let t;try{t=await ocrText([await shrink(file,2000)],prog)}catch{throw{code:"ocr"}}r=parseProduct(t);r.frozen=true}
+    else r=await ask(PRODUCT(""),[await shrink(file)]);
     const c=String(r.code||"").replace(/\D/g,"");const hit=c&&S.catalog.get(c);
     form({name:r.name||(hit&&hit.name)||"",cat:normCat((hit&&hit.cat)||r.cat),qty:parseInt(r.qty)||1,size:r.size||(hit&&hit.size)||"",exp:/^\d{4}-\d\d-\d\d$/.test(r.exp)?r.exp:"",loc:r.frozen===false?firstOf("fridge"):firstOf("freezer"),code:c});
   }catch(e){form();toast(failMsg(e))}
 }
 
+const ocrBusy=t=>{busy(t,"Lecture sur l'appareil, sans IA");return m=>{const h=sheet.querySelector(".busy .hint");if(!h)return;h.textContent=m.status==="recognizing text"?`Lecture du texte… ${Math.round((m.progress||0)*100)} %`:/load|initializ/.test(m.status||"")?"Préparation du lecteur (une seule fois)…":h.textContent}};
+const isLocal=()=>activeAI().provider==="local";
+async function readInvoice(files){
+  if(!isLocal())return ask(INVOICE,await Promise.all(files.slice(0,6).map(f=>shrink(f,2000))));
+  const prog=ocrBusy(files.length>1?`Lecture de ${files.length} pages…`:"Lecture du document…");
+  let text;try{text=await ocrText(await Promise.all(files.slice(0,6).map(f=>shrink(f,2400))),prog)}catch{throw{code:"ocr"}}
+  return parseInvoice(text);
+}
 async function fromInvoice(files){
-  busy(files.length>1?`Lecture de ${files.length} pages…`:"Lecture du document…","L'IA repère chaque produit, cela prend quelques secondes");
-  try{const r=await ask(INVOICE,await Promise.all(files.slice(0,6).map(f=>shrink(f,2000))));
-    const items=(r.items||[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),qty:Math.max(1,parseInt(x.qty)||1),size:String(x.size||""),cat:normCat(x.cat),loc:x.frozen===false?firstOf("fridge"):firstOf("freezer"),on:true}));
+  busy(files.length>1?`Lecture de ${files.length} pages…`:"Lecture du document…",isLocal()?"Lecture sur l'appareil, sans IA":"L'IA repère chaque produit, cela prend quelques secondes");
+  try{const r=await readInvoice(files);
+    const items=(r.items||[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),qty:Math.max(1,parseInt(x.qty)||1),size:String(x.size||""),cat:normCat(x.cat),price:num(x.price),loc:x.frozen===false?firstOf("fridge"):firstOf("freezer"),on:true}));
     if(!items.length){open(`<h3>Aucun produit trouvé</h3><p class="hint">Essayez une photo bien à plat, éclairée, avec toute la liste visible.</p><div class="acts"><button class="btn sky" data-go="invoice">Réessayer</button></div>`);return}
     review(items,r.store,/^\d{4}-\d\d-\d\d$/.test(r.date)?r.date:today());
   }catch(e){open(`<h3>Lecture impossible</h3><p class="hint">${esc(failMsg(e))}</p><div class="acts"><button class="btn ghost" data-close>Fermer</button><button class="btn sky" data-go="invoice">Réessayer</button></div>`);sheet.querySelector("[data-close]").onclick=close}
 }
 function review(items,store,date){
-  const row=(x,i)=>`<div class="rv" data-i="${i}"><input type="checkbox" ${x.on?"checked":""} aria-label="Garder"><div class="g"><input data-k="name" value="${esc(x.name)}"><input data-k="qty" type="number" inputmode="numeric" min="1" value="${x.qty}" aria-label="Quantité"><div class="w"><input data-k="size" value="${esc(x.size)}" placeholder="Contenance"><select data-k="cat">${CATS.map(c=>`<option value="${c[0]}" ${x.cat===c[0]?"selected":""}>${c[2]} ${c[1]}</option>`).join("")}</select><select data-k="loc">${places().map(p=>`<option value="${esc(p.id)}" ${x.loc===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div><input data-k="zone" list="zl_${esc(x.loc)}" placeholder="Emplacement" style="grid-column:1/-1"></div></div>`;
+  const row=(x,i)=>`<div class="rv" data-i="${i}"><input type="checkbox" ${x.on?"checked":""} aria-label="Garder"><div class="g"><input data-k="name" value="${esc(x.name)}"><input data-k="qty" type="number" inputmode="numeric" min="1" value="${x.qty}" aria-label="Quantité"><div class="w"><input data-k="size" value="${esc(x.size)}" placeholder="Contenance"><select data-k="cat">${CATS.map(c=>`<option value="${c[0]}" ${x.cat===c[0]?"selected":""}>${c[2]} ${c[1]}</option>`).join("")}</select><select data-k="loc">${places().map(p=>`<option value="${esc(p.id)}" ${x.loc===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div><input data-k="zone" list="zl_${esc(x.loc)}" placeholder="Emplacement"><input data-k="price" inputmode="decimal" value="${esc(pv(x.price))}" placeholder="Prix €" aria-label="Prix unitaire en euros"></div></div>`;
   const zones=[...new Set(places().flatMap(p=>zonesFor(p.id)))];
   open(`<h3>${items.length} produits trouvés</h3><p class="hint" style="margin:-8px 0 8px">${store?esc(store)+" · ":""}${esc(fmt(date))} — vérifiez, décochez ce qui ne va pas au froid.</p><label class="f" style="display:block;margin-bottom:6px"><input id="zAll" list="zl2" placeholder="Même emplacement pour tout (facultatif)"></label><datalist id="zl2">${zones.map(z=>`<option value="${esc(z)}">`).join("")}</datalist>${places().map(p=>`<datalist id="zl_${esc(p.id)}">${zonesFor(p.id).map(z=>`<option value="${esc(z)}">`).join("")}</datalist>`).join("")}<div id="rvl">${items.map(row).join("")}</div>
 <div class="acts"><button class="btn ghost" data-to="shop">Vers les courses</button><button class="btn sky" data-to="stock">Ajouter au stock</button></div>`);
@@ -539,7 +603,7 @@ function review(items,store,date){
   sheet.querySelectorAll("[data-to]").forEach(b=>b.onclick=()=>{
     const sel=rd();if(!sel.length)return;
     if(b.dataset.to==="shop")sel.forEach(o=>addShop(o.name,parseInt(o.qty)||1));
-    else sel.forEach((o,k)=>{const fz=isFz(o.loc);put("items",uid(),{name:o.name.trim(),cat:o.cat,qty:parseInt(o.qty)||1,size:o.size.trim(),loc:o.loc,zone:(o.zone||"").trim(),exp:fz?addMonths(date,CAT[o.cat].m):"",est:fz,code:"",note:store?"Acheté chez "+store:"",added:date,t:Date.now()+k})});
+    else sel.forEach((o,k)=>{const fz=isFz(o.loc);put("items",uid(),{name:o.name.trim(),cat:o.cat,qty:parseInt(o.qty)||1,size:o.size.trim(),price:num(o.price),loc:o.loc,zone:(o.zone||"").trim(),exp:fz?addMonths(date,CAT[o.cat].m):"",est:fz,code:"",note:store?"Acheté chez "+store:"",added:date,t:Date.now()+k})});
     close();toast(`${sel.length} produit${sel.length>1?"s":""} ajouté${sel.length>1?"s":""} ${b.dataset.to==="shop"?"à la liste":"au stock"}`);
   });
 }
@@ -578,13 +642,13 @@ function settingsSheet(){
 <li><button data-m="history"><i>🕘</i><span><b>Historique des mouvements</b><small>Entrées, sorties, modifications</small></span></button></li>
 <li><button data-m="backup"><i>💾</i><span><b>Sauvegarde et restauration</b><small>Exporter ou importer un fichier</small></span></button></li>
 <li><button data-m="sync"><i>🔄</i><span><b>Synchronisation familiale</b><small>${loadConn()?"Dropbox · "+esc($("#sync").textContent):"Non activée"}</small></span></button></li>
-<li><button data-m="ai"><i>✨</i><span><b>Lecture des photos par IA</b><small>${aiCfg().key?"Activée":"Facultative, désactivée"}</small></span></button></li>
+<li><button data-m="ai"><i>✨</i><span><b>Lecture des photos</b><small>${aiCfg().key?esc(PROVIDERS[aiCfg().provider].name):"Désactivée"}</small></span></button></li>
 <li><button data-m="device"><i>📱</i><span><b>Cet appareil</b><small>${esc(DEV&&DEV.name||"Sans nom")} · version ${VERSION}</small></span></button></li></ul>`);
   sheet.querySelector(".menu").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;({places:placesSheet,trash:trashSheet,history:historySheet,backup:backupSheet,sync:syncSheet,ai:()=>aiSheet(false),device:deviceSheet})[b.dataset.m]()};
 }
 function trashSheet(){
   const list=[...TRASH.entries()].sort((a,b)=>(a[1].delAt<b[1].delAt?1:-1));
-  open(`${back}<h3>Corbeille</h3><p class="hint" style="margin:-8px 0 8px">Les produits supprimés ou terminés restent ici, avec leur historique.</p><ul class="list" id="tl">${list.length?list.map(([id,i])=>`<li class="row" data-id="${esc(id)}"><span class="ic">${(CAT[i.cat]||CAT.autre).e}</span><span class="info"><strong>${esc(i.name)}</strong><span>${esc(pname(i.loc))}${i.qty>0?" · "+i.qty+" restant(s)":""} · ${esc(hDate(i.delAt))}</span></span><button class="btn ghost" data-r>Restaurer</button></li>`).join(""):`<li class="empty">La corbeille est vide.</li>`}</ul>`);
+  open(`${back}<h3>Corbeille</h3><p class="hint" style="margin:-8px 0 8px">Les produits supprimés ou terminés restent ici, avec leur historique.</p><ul class="list" id="tl">${list.length?list.map(([id,i])=>`<li class="row" data-id="${esc(id)}"><span class="ic">${icon(i)}</span><span class="info"><strong>${esc(i.name)}</strong><span>${esc(pname(i.loc))}${i.qty>0?" · "+i.qty+" restant(s)":""} · ${esc(hDate(i.delAt))}</span></span><button class="btn ghost" data-r>Restaurer</button></li>`).join(""):`<li class="empty">La corbeille est vide.</li>`}</ul>`);
   $("#tl").onclick=e=>{const li=e.target.closest("[data-id]");if(!li||!e.target.closest("[data-r]"))return;const id=li.dataset.id,it=TRASH.get(id);if(!it)return;
     const ops=[{t:"undel",item:"i:"+id}];if(!(it.qty>0))ops.push({t:"mv",item:"i:"+id,d:1});commit(ops);toast("« "+it.name+" » restauré");trashSheet()};
 }
@@ -656,17 +720,25 @@ function syncSheet(){
   }).catch(err=>{const ul=$("#sxSnaps");if(ul)ul.innerHTML=`<li class="empty">${esc(err.message)}</li>`});
 }
 function aiSheet(fromAdd){
-  const c=aiCfg();
-  open(`${fromAdd?"":back}<h3>Lecture des photos par IA</h3><p class="hint" style="margin:-8px 0 12px">Facultatif. Sert à lire une facture ou un emballage en photo. Le scan des codes-barres fonctionne sans.</p>
-<form class="f" id="aiF"><label class="full">Clé API Anthropic<input name="key" type="password" autocomplete="off" value="${esc(c.key||"")}" placeholder="sk-ant-…"></label>
-<label class="full">Modèle<select name="model"><option value="claude-sonnet-5-5" ${c.model!=="claude-haiku-5-5"?"selected":""}>Précis (Sonnet)</option><option value="claude-haiku-5-5" ${c.model==="claude-haiku-5-5"?"selected":""}>Économique (Haiku)</option></select></label></form>
-<p class="hint">La clé se crée sur console.anthropic.com, avec un paiement à l'usage (quelques centimes par facture). Elle reste uniquement sur cet appareil et n'est envoyée qu'à Anthropic, au moment d'une lecture.</p>
-<div class="acts">${c.key?`<button class="btn danger" id="aiDel">Désactiver</button>`:""}<button class="btn ghost" id="aiTest">Tester</button><button class="btn sky" id="aiOk">Enregistrer</button></div>`);
-  const save=()=>{const f=Object.fromEntries(new FormData($("#aiF")));const v={key:f.key.trim(),model:f.model};try{localStorage.setItem("givre-ai",JSON.stringify(v))}catch{}return v};
-  $("#aiOk").onclick=()=>{const v=save();close();toast(v.key?"Lecture IA activée":"Lecture IA désactivée")};
-  $("#aiTest").onclick=async()=>{const v=save();if(!v.key)return toast("Saisissez d'abord une clé");$("#aiTest").disabled=true;
-    try{await ask('Réponds uniquement {"ok":true}',[]);toast("Clé valide : la lecture IA fonctionne")}catch(e){toast(failMsg(e))}$("#aiTest").disabled=false};
-  const d=$("#aiDel");if(d)d.onclick=()=>{try{localStorage.removeItem("givre-ai")}catch{}close();toast("Lecture IA désactivée")};
+  const c=loadAI();
+  const draw=()=>{const p=c.provider,P=PROVIDERS[p],cur=c.models[p]||(P.models[0]||[""])[0],preset=P.models.some(m=>m[0]===cur);
+    open(`${fromAdd?"":back}<h3>Lecture des photos</h3><p class="hint" style="margin:-8px 0 12px">Sert à lire une facture ou un emballage en photo. Le scan des codes-barres n'en a pas besoin.</p>
+<form class="f" id="aiF"><label class="full">Service<select name="p">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===p?"selected":""}>${esc(v.name)}${c.keys[k]?" ✓":""}</option>`).join("")}</select></label>
+${P.nokey?`<p class="hint full" style="margin:0">Givre lit le texte de la photo directement sur le téléphone : gratuit, sans compte, rien n'est envoyé ailleurs. Fonctionne bien sur une facture imprimée nette, moins bien sur un ticket froissé ou très abrégé : vérifiez les lignes avant d'ajouter. Le premier usage télécharge le lecteur (environ 4,5 Mo) depuis Givre.</p>`:`<label class="full">${esc(P.key)}<input name="key" type="password" autocomplete="off" value="${esc(c.keys[p]||"")}" placeholder="${esc(P.placeholder)}"></label>
+<label class="full">Modèle<select name="model">${P.models.map(([id,l])=>`<option value="${esc(id)}" ${id===cur?"selected":""}>${esc(l)}</option>`).join("")}<option value="" ${preset?"":"selected"}>Autre (saisie libre)…</option></select></label>
+<label class="full ${preset?"hide":""}" id="aiCustomL">Nom exact du modèle<input name="custom" autocomplete="off" value="${esc(preset?"":cur)}"></label>`}</form>
+${P.nokey?"":`<div class="paid"><b>Service payant</b> Il faut un compte développeur chez ce service et une clé API, créée sur <b>${esc(P.keyUrl)}</b>. C'est distinct d'un abonnement grand public (ChatGPT Plus, Le Chat Pro, Gemini Advanced…), qui ne donne pas de clé. Comptez quelques centimes par facture lue, facturés par le service.</div><p class="hint">La clé reste uniquement sur cet appareil et n'est envoyée qu'à ce service, au moment d'une lecture. Les services avec IA lisent mieux les tickets abrégés que la lecture sans IA, qui reste gratuite.</p>`}
+<div class="acts">${c.keys[p]&&!P.nokey?`<button class="btn danger" id="aiDel">Effacer la clé</button>`:""}${P.nokey?"":`<button class="btn ghost" id="aiTest">Tester</button>`}<button class="btn sky" id="aiOk">Enregistrer</button></div>`);
+    const f=$("#aiF");
+    f.p.onchange=()=>{grab();c.provider=f.p.value;draw()};
+    if(f.model)f.model.onchange=()=>{$("#aiCustomL").classList.toggle("hide",f.model.value!=="")};
+    $("#aiOk").onclick=()=>{grab();saveAI(c);close();toast(PROVIDERS[c.provider].nokey?"Lecture sans IA, sur l'appareil":c.keys[c.provider]?"Lecture : "+PROVIDERS[c.provider].name:"Lecture des photos désactivée")};
+    if($("#aiTest"))$("#aiTest").onclick=async()=>{grab();saveAI(c);if(!c.keys[c.provider])return toast("Saisissez d'abord une clé");$("#aiTest").disabled=true;
+      try{await ask('Réponds uniquement par cet objet JSON : {"ok":true}',[]);toast("Ça marche : "+PROVIDERS[c.provider].name+" est prêt")}catch(e){toast(failMsg(e))}$("#aiTest").disabled=false};
+    const d=$("#aiDel");if(d)d.onclick=()=>{delete c.keys[c.provider];saveAI(c);draw();toast("Clé effacée")};
+  };
+  const grab=()=>{const f=$("#aiF");if(!f||!f.key)return;const p=c.provider;c.keys[p]=f.key.value.trim();c.models[p]=f.model.value||f.custom.value.trim()};
+  draw();
 }
 function deviceSheet(){
   open(`${back}<h3>Cet appareil</h3><form class="f" id="dvF"><label class="full">Nom affiché dans l'historique<input name="n" maxlength="40" value="${esc(DEV.name||"")}" placeholder="Téléphone d'Hervé"></label></form>
@@ -698,6 +770,10 @@ $("#list").onclick=e=>{const li=e.target.closest("li[data-id]");if(!li)return;co
   if(e.target.closest("[data-edit]"))form(it,id)};
 $("#tabStock").onclick=()=>{ui.tab="stock";render()};
 $("#tabShop").onclick=()=>{ui.tab="shop";render()};
+$("#val").onclick=()=>{ui.tab="report";render();scrollTo(0,0)};
+$("#repBack").onclick=()=>{ui.tab="stock";render()};
+$("#repBody").onclick=e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;const it=S.items.get(tr.dataset.id);if(it)form(it,tr.dataset.id)};
+$("#repPdf").onclick=()=>{const t=document.title;document.title="Inventaire Givre "+today();try{window.print()}catch{toast("Impression indisponible sur ce navigateur")}setTimeout(()=>{document.title=t},1500)};
 $("#shopForm").onsubmit=e=>{e.preventDefault();addShop($("#shopIn").value);$("#shopIn").value=""};
 $("#shopList").onclick=e=>{const li=e.target.closest("li[data-id]");if(!li)return;const id=li.dataset.id,x=S.shop.get(id);if(!x)return;
   if(e.target.matches("input[type=checkbox]"))put("shop",id,{...x,done:e.target.checked});
