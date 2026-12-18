@@ -225,7 +225,7 @@ import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.5";
+const VERSION="1.5.1";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -713,12 +713,16 @@ async function restoreDoc(doc){
   await commit(diffToTarget(R,doc.state||replay(doc.ops||[]),x=>x));
 }
 function exportDoc(){return{app:"givre",v:1,kind:"export",installId:DEV.installId,name:DEV.name||"",at:new Date().toISOString(),state:R,ops:OPS}}
+// Lecture tolérante : ignore une marque BOM ou un habillage autour du JSON (aperçu HTML, texte ajouté…)
+function readJSON(t){t=String(t||"").replace(/^\uFEFF/,"").trim();try{return JSON.parse(t)}catch{}
+  const pre=t.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);if(pre){const d=document.createElement("textarea");d.innerHTML=pre[1];try{return JSON.parse(d.value)}catch{}}
+  const i=t.indexOf('{"app"'),j=t.lastIndexOf("}");if(i>=0&&j>i)return JSON.parse(t.slice(i,j+1));throw new Error("json")}
 function backupSheet(){
   open(`${back}<h3>Sauvegarde</h3><p class="hint" style="margin:-8px 0 12px">Un fichier qui contient tout l'inventaire et son historique. Gardez-le où vous voulez (cloud, e-mail, PC).</p>
-<div class="acts" style="flex-wrap:wrap"><button class="btn sky" id="bxExp">Exporter maintenant</button><label class="btn ghost" style="display:grid;place-items:center">Importer un fichier<input type="file" id="bxImp" accept="application/json,.json" class="hide"></label></div>
+<div class="acts" style="flex-wrap:wrap"><button class="btn sky" id="bxExp">Exporter maintenant</button><label class="btn ghost" style="display:grid;place-items:center">Importer un fichier<input type="file" id="bxImp" accept="application/json,.json,text/plain,.txt,*/*" class="hide"></label></div>
 <p class="hint">Importer propose deux choix : <b>fusionner</b> (ajouter ce qui manque, sans rien perdre) ou <b>revenir à l'état</b> du fichier (une sauvegarde de l'état actuel est faite d'abord).</p>`);
   $("#bxExp").onclick=()=>{const d=new Date(),name="givre-"+ymd(d)+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".json";downloadExport(name);toast("Sauvegarde exportée : "+name)};
-  $("#bxImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;let doc;try{doc=JSON.parse(await f.text())}catch{toast("Fichier illisible");return}
+  $("#bxImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;let doc,raw="";try{raw=await f.text();doc=readJSON(raw)}catch{const k=Math.round((f.size||0)/1024);open(`${back}<h3>Fichier illisible</h3><p class="hint">Givre n'a pas trouvé de sauvegarde dans ce fichier.</p><p class="hint">Nom : <b>${esc(f.name||"?")}</b> · ${k} Ko · type : ${esc(f.type||"inconnu")}<br>Début : <code>${esc(raw.slice(0,60).replace(/\s+/g," "))||"(vide)"}</code></p><p class="hint">Si le fichier a été ouvert ou prévisualisé avant d'être enregistré, téléchargez-le à nouveau avec « Télécharger » plutôt qu'« Ouvrir ».</p>`);return}
     if(!doc||doc.app!=="givre"||!Array.isArray(doc.ops)){toast("Ce fichier n'est pas une sauvegarde Givre");return}
     const st=doc.state||replay(doc.ops),nb=Object.entries(st).filter(([k,v])=>k.startsWith("i:")&&!v.del).length;
     open(`${back}<h3>Importer cette sauvegarde ?</h3><p>${esc(doc.at?new Date(doc.at).toLocaleString("fr-FR"):"")} · ${nb} produit(s) en stock${doc.name?" · "+esc(doc.name):""}</p>
