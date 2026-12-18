@@ -141,7 +141,7 @@ main{max-width:760px;margin:0 auto;padding:14px 16px}
   <div class="h2row noprint"><h2>Inventaire valorisé</h2><button class="btn ghost" id="repBack">‹ Stock</button></div>
   <p class="hint noprint" id="repSub" style="margin:0"></p>
   <div id="repBody"></div>
-  <div class="acts noprint"><button class="btn sky" id="repPdf">Exporter en PDF</button></div>
+  <div class="acts noprint"><button class="btn ghost" data-go="prices">Compléter les prix</button><button class="btn sky" id="repPdf">Exporter en PDF</button></div>
   <p class="hint noprint">Le PDF reprend le lieu affiché (ou « Tout »). Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF », puis envoyez-le à votre assurance.</p>
 </main>
 <main id="shopView" class="hide">
@@ -202,6 +202,7 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 .zc{display:flex;align-items:center;background:var(--bg);border-radius:99px;padding:2px 2px 2px 12px;font-size:14px}.zc button{width:32px;height:32px;color:var(--mute)}
 .zch form{flex:1 1 140px}.zch form input{width:100%;background:none;border:1.5px dashed var(--line);border-radius:99px;padding:6px 12px;min-height:38px;font-size:15px}
 .qz{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}.qz button{background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px;min-height:36px}.qz button[aria-pressed=true]{background:var(--sky);color:#0b2035}
+.rv.pr{grid-template-columns:1fr}.rv.pr .g{grid-template-columns:1fr}.pr .pl{display:flex;justify-content:space-between;gap:8px;font-size:14.5px}.pr .pl span{font-weight:600;white-space:nowrap}
 .paid{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:light-dark(#fff1e6,#3a2412);color:var(--ink);font-size:13.5px;line-height:1.4}.paid b:first-child{display:block;color:light-dark(#b34a00,#ffa25c);font-size:14px;margin-bottom:2px}
 .need{display:block;font-style:normal;font-size:12px;font-weight:600;color:light-dark(#b34a00,#ffa25c);margin-top:4px}
 .cam{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3}
@@ -224,7 +225,7 @@ import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.4.1";
+const VERSION="1.5";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -248,13 +249,13 @@ const eur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
 const pv=p=>p?String(p).replace(".",","):"";
 const plain=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 // Féculents : 0 = toujours féculent (frites…), 1 = féculent aussi s'il était rangé en plat préparé
-const FEC=[[/\bfrites?\b/,0],[/\bpotatoes?\b/,0],[/pommes? dauphines?/,1],[/pommes? noisettes?/,1],[/pommes? duchesses?/,1],[/croquettes? de pommes? de terre/,1],[/\brostis?\b/,1],[/galettes? de pommes? de terre/,1],[/puree de pommes? de terre/,1],[/gratin dauphinois/,1]];
-const VEG=[[/carott/,"🥕"],[/champignon|cepe|girolle|morille|pleurote/,"🍄"],[/chou-? ?fleur|brocoli|romanesco/,"🥦"],[/epinard|blette|oseille|salade|laitue|mache|roquette|\bchoux?\b|poireau|endive/,"🥬"],[/\bmais\b/,"🌽"],[/petits? pois|haricots? verts?|pois gourmands?|\bfeves?\b|edamame/,"🫛"],[/haricot|lentille|pois chiche|flageolet/,"🫘"],[/poivron/,"🫑"],[/piment/,"🌶️"],[/tomate/,"🍅"],[/courgette|concombre|cornichon/,"🥒"],[/aubergine/,"🍆"],[/oignon|echalote/,"🧅"],[/\bail\b/,"🧄"],[/pommes? de terre|patate/,"🥔"],[/potiron|citrouille|courge|butternut|potimarron/,"🎃"],[/avocat/,"🥑"],[/gingembre/,"🫚"],[/olive/,"🫒"]];
+const FEC=[[/\bfrites?\b/,0],[/\bpotatoes?\b/,0],[/pommes? dauphines?/,1],[/pommes? noisettes?/,1],[/pommes? duchesses?/,1],[/croquettes? de pommes? de terre/,1],[/\brostis?\b/,1],[/galettes? de pommes? de terre/,1],[/puree de pommes? de terre/,1],[/gratin dauphinois/,1],[/effeuill|\bpdt\b/,1]];
+const VEG=[[/carott/,"🥕"],[/champignon|\bchamps?\b|champi|cepe|girolle|morille|pleurote/,"🍄"],[/chou-? ?fleur|brocoli|romanesco/,"🥦"],[/epinard|blette|oseille|salade|laitue|mache|roquette|\bchoux?\b|poireau|endive/,"🥬"],[/\bmais\b/,"🌽"],[/petits? pois|haricots? verts?|pois gourmands?|\bfeves?\b|edamame/,"🫛"],[/haricot|lentille|pois chiche|flageolet/,"🫘"],[/poivron/,"🫑"],[/piment/,"🌶️"],[/tomate/,"🍅"],[/courgette|concombre|cornichon/,"🥒"],[/aubergine/,"🍆"],[/oignon|echalote/,"🧅"],[/\bail\b/,"🧄"],[/pommes? de terre|patate/,"🥔"],[/potiron|citrouille|courge|butternut|potimarron/,"🎃"],[/avocat/,"🥑"],[/gingembre/,"🫚"],[/olive/,"🫒"]];
 // Icône au plus près de l'aliment : légumes selon leur nom ; féculents : frites (frites, potatoes,
 // dauphines, noisettes…) ou pomme de terre (purée, gratin, röstis…).
 const icon=i=>{const c=CAT[i.cat]||CAT.autre,n=plain(i.name);
   if(i.cat==="legumes"){const r=VEG.find(([re])=>re.test(n));return r?r[1]:c.e}
-  if(i.cat==="feculents")return /puree|gratin|\brostis?\b|galette|pommes? de terre vapeur|pommes? de terre|patate/.test(n)&&!/frite|potatoe|dauphine|noisette|duchesse|croquette/.test(n)?"🥔":"🍟";
+  if(i.cat==="feculents")return /puree|gratin|\brostis?\b|galette|effeuill|\bpdt\b|parmentier|pommes? de terre vapeur|pommes? de terre|patate/.test(n)&&!/frite|potatoe|dauphine|noisette|duchesse|croquette/.test(n)?"🥔":"🍟";
   return c.e};
 const fecOf=v=>{if(!v||!v.name||v.cat==="feculents")return false;const n=plain(v.name);if(/ et | avec |&|\+|,/.test(n))return false;const r=FEC.find(([re])=>re.test(n));return !!r&&(v.cat==="legumes"||v.cat==="autre"||(r[1]===1&&v.cat==="plats"))};
 
@@ -382,7 +383,7 @@ function render(){
   if(ui.loc!=="all"){const p=place(ui.loc);ui.loc=p?p.id:places()[0].id}
   const AL=ui.loc==="all";
   $("#locs").innerHTML=[...places().map(p=>[p.id,p.name]),["all","Tout"]].map(([id,n])=>`<button data-l="${esc(id)}" aria-pressed="${ui.loc===id}">${esc(n)}</button>`).join("");
-  const all=[...S.items.entries()].map(([id,v])=>({id,...v,loc:pid(v)})).filter(i=>AL||i.loc===ui.loc);
+  const all=[...S.items.entries()].map(([id,v])=>({id,...v,loc:pid(v)})).filter(i=>AL||pid(i)===ui.loc);
   const soon=all.filter(i=>{const n=days(i.exp);return n!==null&&n>=0&&n<=30});
   const exp=all.filter(i=>{const n=days(i.exp);return n!==null&&n<0});
   $("#nAll").textContent=all.length;$("#nSoon").textContent=soon.length;$("#nExp").textContent=exp.length;
@@ -450,7 +451,7 @@ function form(it={},id=null){
 <label>Catégorie<select name="cat">${CATS.map(c=>`<option value="${c[0]}" ${v.cat===c[0]?"selected":""}>${c[2]} ${c[1]}</option>`).join("")}</select></label>
 <label>Quantité<span class="stepper"><button type="button" data-s="-1">−</button><input name="qty" type="number" inputmode="numeric" min="0" value="${esc(v.qty)}"><button type="button" data-s="1">+</button></span></label>
 <label>Contenance<input name="size" value="${esc(v.size)}" placeholder="500 g, 4 parts…"></label>
-<label>Lieu<select name="loc">${places().map(p=>`<option value="${esc(p.id)}" ${v.loc===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+<label>Lieu<select name="loc">${places().map(p=>`<option value="${esc(p.id)}" ${pid(v)===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
 <label>Emplacement<input name="zone" list="zl" value="${esc(v.zone)}" placeholder="Tiroir 2" autocomplete="off"><datalist id="zl"></datalist></label>
 <div class="qz" id="qz"></div>
 <label>À consommer avant<input name="exp" type="date" value="${esc(v.exp)}"></label>
@@ -608,6 +609,40 @@ function review(items,store,date){
   });
 }
 
+/* ---------- prix depuis une facture (rien n'est ajouté au stock) ---------- */
+const PSTOP=new Set(["de","du","des","la","le","les","au","aux","et","en","of","fr","rg","iqf","pers","surg","surgele","surgeles","sachet","barquette","boite","lot","pot","pots"]);
+const PABBR={pdt:"pommes terre",champ:"champignons",champi:"champignons",from:"fromage",poul:"poulet",jamb:"jambon",sauc:"saucisses",leg:"legumes",bf:"boeuf",vol:"volaille"};
+const ptoks=n=>plain(n).replace(/œ/g,"oe").replace(/[^a-z0-9]+/g," ").split(" ").flatMap(w=>(PABBR[w]||w).split(" "))
+  .filter(w=>w.length>=3&&!/^\d/.test(w)&&!PSTOP.has(w)).map(w=>w.slice(0,5));
+const psim=(a,b)=>{if(!a.length||!b.length)return 0;const B=new Set(b);let m=0;for(const w of new Set(a))if(B.has(w))m++;return 2*m/(new Set(a).size+B.size)};
+async function pricesFromInvoice(files){
+  busy(files.length>1?`Lecture de ${files.length} pages…`:"Lecture du document…",isLocal()?"Lecture sur l'appareil, sans IA":"L'IA repère chaque produit, cela prend quelques secondes");
+  let r;try{r=await readInvoice(files)}catch(e){open(`<h3>Lecture impossible</h3><p class="hint">${esc(failMsg(e))}</p><div class="acts"><button class="btn ghost" data-close>Fermer</button><button class="btn sky" data-go="prices">Réessayer</button></div>`);sheet.querySelector("[data-close]").onclick=close;return}
+  const lines=(r.items||[]).filter(x=>x&&x.name&&num(x.price)>0).map(x=>({name:String(x.name),price:num(x.price),t:ptoks(x.name)}));
+  const stock=[...S.items.entries()].map(([id,v])=>({id,v,t:ptoks(v.name)})).sort((a,b)=>a.v.name.localeCompare(b.v.name,"fr"));
+  if(!lines.length){open(`<h3>Aucun prix trouvé</h3><p class="hint">Ce document ne contient pas de prix lisibles. Un bon de livraison n'en a souvent pas : utilisez plutôt la facture (une capture d'écran du PDF marche très bien).</p><div class="acts"><button class="btn sky" data-go="prices">Choisir un autre document</button></div>`);return}
+  if(!stock.length){open(`<h3>Stock vide</h3><p class="hint">Il n'y a encore aucun produit à compléter.</p><div class="acts"><button class="btn ghost" data-close>Fermer</button></div>`);sheet.querySelector("[data-close]").onclick=close;return}
+  // Rapprochement : chaque produit du stock reçoit au plus une ligne, la plus ressemblante
+  const pairs=[];lines.forEach((l,i)=>stock.forEach((s,j)=>{const sc=psim(l.t,s.t);if(sc>=.34)pairs.push([sc,i,j])}));
+  pairs.sort((a,b)=>b[0]-a[0]);const usedL=new Set(),usedS=new Set();
+  for(const [,i,j] of pairs){if(usedL.has(i)||usedS.has(j))continue;usedL.add(i);usedS.add(j);lines[i].pick=stock[j].id}
+  const label=s=>`${s.v.name}${s.v.size?" · "+s.v.size:""}${s.v.price>0?" · "+eur(s.v.price):""}`;
+  const row=(l,i)=>{const near=stock.map(s=>[psim(l.t,s.t),s]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x[1]);
+    const rest=stock.filter(s=>!near.includes(s));
+    const opt=s=>`<option value="${esc(s.id)}" ${l.pick===s.id?"selected":""}>${esc(label(s))}</option>`;
+    return `<div class="rv pr" data-i="${i}"><div class="g"><div class="pl"><b>${esc(l.name)}</b><span>${esc(eur(l.price))}</span></div><select data-k="id" aria-label="Produit du stock"><option value="">— Ne pas utiliser —</option>${near.length?`<optgroup label="Ressemblants">${near.map(opt).join("")}</optgroup>`:""}<optgroup label="Tout le stock">${rest.map(opt).join("")}</optgroup></select></div></div>`};
+  const n0=lines.filter(l=>l.pick).length;
+  open(`<h3>Compléter les prix</h3><p class="hint" style="margin:-8px 0 8px">${lines.length} prix lus${r.store?" · "+esc(r.store):""}. ${n0} rapproché${n0>1?"s":""} d'un produit du stock : vérifiez, changez ou choisissez « Ne pas utiliser ». Aucun produit ne sera ajouté.</p><div id="rvl">${lines.map(row).join("")}</div>
+<div class="acts"><button class="btn ghost" data-close>Annuler</button><button class="btn sky" id="prOk">Mettre à jour les prix</button></div>`);
+  sheet.querySelector("[data-close]").onclick=close;
+  const count=()=>{const k=[...sheet.querySelectorAll(".pr select")].filter(x=>x.value).length;$("#prOk").textContent=k?`Valider ${k} prix`:"Aucun prix choisi";$("#prOk").disabled=!k};
+  sheet.querySelectorAll(".pr select").forEach(x=>x.onchange=count);count();
+  $("#prOk").onclick=()=>{const done=new Map();
+    sheet.querySelectorAll(".pr").forEach(rw=>{const id=rw.querySelector("select").value;if(id)done.set(id,lines[+rw.dataset.i].price)});
+    const ops=[];for(const [id,price] of done){const v=S.items.get(id);if(v&&v.price!==price)ops.push(...diffOps("items",id,{price,qty:v.qty}))}
+    commit(ops);close();toast(done.size?`${done.size} prix mis à jour`:"Aucun changement")};
+}
+
 function placesSheet(){
   let list=places().map(p=>({...p,zones:[...p.zones]}));
   const count=id=>[...S.items.values()].filter(i=>pid(i)===id).length;
@@ -640,6 +675,7 @@ function settingsSheet(){
 <li><button data-m="places"><i>🧊</i><span><b>Lieux et emplacements</b><small>Congélateurs, frigo, réserve, tiroirs</small></span></button></li>
 <li><button data-m="trash"><i>🗑️</i><span><b>Corbeille</b><small>${n?n+" produit"+(n>1?"s":"")+" à restaurer":"Vide"}</small></span></button></li>
 <li><button data-m="history"><i>🕘</i><span><b>Historique des mouvements</b><small>Entrées, sorties, modifications</small></span></button></li>
+<li><button data-go="prices"><i>💶</i><span><b>Compléter les prix</b><small>Depuis une facture, sans rien ajouter au stock</small></span></button></li>
 <li><button data-m="backup"><i>💾</i><span><b>Sauvegarde et restauration</b><small>Exporter ou importer un fichier</small></span></button></li>
 <li><button data-m="sync"><i>🔄</i><span><b>Synchronisation familiale</b><small>${loadConn()?"Dropbox · "+esc($("#sync").textContent):"Non activée"}</small></span></button></li>
 <li><button data-m="ai"><i>✨</i><span><b>Lecture des photos</b><small>${aiCfg().key?esc(PROVIDERS[aiCfg().provider].name):"Désactivée"}</small></span></button></li>
@@ -750,9 +786,10 @@ function deviceSheet(){
 function go(what){
   if(what==="manual")return form();
   if(what==="scan")return scanner();
-  if((what==="photo"||what==="invoice")&&!aiCfg().key)return aiSheet(true);
+  if((what==="photo"||what==="invoice"||what==="prices")&&!aiCfg().key)return aiSheet(true);
   if(what==="photo")return chooseSource("Photographier l'emballage",f=>fromProductPhoto(f,"photo"));
   if(what==="invoice")return chooseSource("Importer une facture",fromInvoice,true);
+  if(what==="prices")return chooseSource("Compléter les prix depuis une facture",pricesFromInvoice,true);
   if(what==="settings")return settingsSheet();
 }
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){e.preventDefault();go(g.dataset.go)}});

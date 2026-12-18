@@ -27,23 +27,45 @@ async function worker(onProgress) {
 export async function ocrText(files, onProgress) {
   const w = await worker(onProgress);
   const out = [];
-  for (const f of files) { const { data } = await w.recognize(f); out.push(data.text || ""); }
+  for (const f of files) { const img = await upright(w, f); const { data } = await w.recognize(img); out.push(data.text || ""); }
   return out.join("\n");
+}
+
+// Photo prise de travers (feuille tournée d'un quart de tour) : on essaie les orientations
+// sur une petite copie de l'image, et on garde celle que le lecteur lit le mieux.
+async function upright(w, file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { return file; }
+  const draw = (deg, max) => {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const W = Math.round(bmp.width * k), H = Math.round(bmp.height * k), side = deg % 180 !== 0;
+    const c = document.createElement("canvas"); c.width = side ? H : W; c.height = side ? W : H;
+    const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(bmp, -W / 2, -H / 2, W, H);
+    return c;
+  };
+  const score = async deg => {
+    const { data } = await w.recognize(draw(deg, 1000));
+    const words = (data.words || []).filter(x => x.confidence > 70 && /[a-zA-ZÀ-ÿ]{3}/.test(x.text)).length;
+    return { deg, s: words + (data.confidence || 0) / 10 };
+  };
+  let best = await score(0);
+  if (best.s < 25) for (const deg of [90, 270, 180]) { const r = await score(deg); if (r.s > best.s) best = r; if (best.s >= 25) break; }
+  return best.deg ? draw(best.deg, 2600) : file;
 }
 
 const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const PRICE = /(\d{1,4})[.,](\d{2})(?!\d)/g;
-const SKIP = /total|tva|t\.v\.a|remise|reduction|livraison|frais|montant|net a payer|a payer|paiement|reglement|carte|\bcb\b|especes|rendu|avoir|fidelite|cagnotte|points?\b|siret|siren|tel\b|telephone|adresse|facture n|commande n|client|merci|bon de|page \d|ticket|caisse|vendeur|horaires?|www\.|@|iban|bic|echeance|acompte|consigne|sac\b|emballage|code postal/;
+const SKIP = /total|somme|a regler|solde|\bttc\b|\bht\b|nombre d.articles|nb d?.?articles|colis|tva|t\.v\.a|remise|reduction|livraison|frais|montant|net a payer|a payer|paiement|reglement|carte|\bcb\b|especes|rendu|avoir|fidelite|cagnotte|points?\b|siret|siren|tel\b|telephone|adresse|facture n|commande n|client|merci|bon de|page \d|ticket|caisse|vendeur|horaires?|www\.|@|iban|bic|echeance|acompte|consigne|sac\b|emballage|code postal/;
 const STORES = ["thiriet", "picard", "toupargel", "agrigel", "maximo", "carrefour", "leclerc", "auchan", "intermarche", "lidl", "aldi", "super u", "hyper u", "monoprix", "casino", "grand frais", "metro"];
 
 // Catégorie devinée d'après le nom (mêmes familles que l'appli).
 const CATS = [
-  ["feculents", /\bfrites?\b|potatoes?|pommes? (dauphines?|noisettes?|duchesses?)|croquettes? de pommes|rostis?|galettes? de pommes|puree|gratin dauphinois/],
+  ["feculents", /\bpdt\b|pommes? de terre|\bfrites?\b|potatoes?|pommes? (dauphines?|noisettes?|duchesses?)|croquettes? de pommes|rostis?|galettes? de pommes|puree|gratin dauphinois/],
   ["dessert", /glace|sorbet|buche|dessert|gateau|tarte|patisser|eclair|profiterole|mousse|creme brulee|macaron|cone/],
   ["poisson", /poisson|saumon|cabillaud|colin|merlu|thon|crevette|gambas|moule|noix de st|saint-jacques|calamar|seiche|lieu|sole|truite|dorade|bar\b|surimi|fruits de mer|langoust/],
   ["volaille", /poulet|volaille|dinde|canard|pintade|chapon|nuggets?|cordon bleu|aiguillettes?/],
   ["viande", /boeuf|bœuf|veau|porc|agneau|steak|roti|saucisse|merguez|jambon|lardons?|cote|entrecote|escalope|filet mignon|chipolata|viande|burger|bourguignon|steak hache|viande hachee|hache de (boeuf|veau|porc)/],
-  ["plats", /pizza|lasagne|quiche|gratin|parmentier|paella|couscous|risotto|tajine|plat|hachis|cannelloni|raviol|croque|feuillete|bouchees?|nems?|samoussa|wok|poelee/],
+  ["plats", /pizza|galettes?\b|lasagne|quiche|gratin|parmentier|paella|couscous|risotto|tajine|plat|hachis|cannelloni|raviol|croque|feuillete|bouchees?|nems?|samoussa|wok/],
   ["apero", /apero|aperitif|mini |toast|amuse|petits fours|verrine|accras|arancini|tapas/],
   ["pain", /pain|baguette|croissant|brioche|viennois|chocolatine|pain au/],
   ["legumes", /legume|haricot|petits? pois|epinard|carotte|brocoli|chou|champignon|poivron|courgette|aubergine|oignon|ratatouille|julienne|poelee|mais\b|asperge|artichaut|poireau|tomate|potiron|soupe|veloute/],
@@ -52,17 +74,23 @@ const CATS = [
   ["sauce", /sauce|fond de|bouillon|pesto|coulis/],
   ["boisson", /jus|boisson|soda|eau\b|biere|vin\b/],
 ];
-export const guessCat = name => { const n = plain(name); const r = CATS.find(([, re]) => re.test(n)); return r ? r[0] : "autre"; };
+// Mots collés par la lecture (« POMMESDAUPHINES ») : on réessaie sans les espaces
+const GLUED = () => CATS.map(([c, re]) => [c, new RegExp(re.source.replace(/\\b/g, "").replace(/ /g, ""))]);
+export const guessCat = name => {
+  const n = plain(name); let r = CATS.find(([, re]) => re.test(n));
+  if (!r) { const g = n.replace(/\s+/g, ""); r = GLUED().find(([, re]) => re.test(g)); }
+  return r ? r[0] : "autre";
+};
 
 const SIZE = /(\d+(?:[.,]\d+)?\s?(?:kg|g|gr|l|cl|ml)\b|\d+\s?(?:pi[eè]ces?|pcs|portions?|parts?|tranches?|x\s?\d+\s?(?:g|ml|cl)))/i;
-const cleanName = s => s.replace(/^[\s\W\d]{0,3}\d{4,}\s*/, "").replace(/\s{2,}/g, " ").replace(/[|_*#=~]+/g, " ").replace(/\s+[.\-:]+\s*$/, "").trim();
+const cleanName = s => s.replace(/^[^\wÀ-ÿ]+/, "").replace(/\s+x\s*$/i, "").replace(/^[\s\W\d]{0,3}\d{4,}\s*/, "").replace(/\s{2,}/g, " ").replace(/[|_*#=~]+/g, " ").replace(/\s+[.\-:]+\s*$/, "").trim();
 const toNum = (a, b) => Number(a + "." + b);
 function findDate(text) {
   const m = String(text).match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/);
   if (!m) return "";
   let [, d, mo, y] = m; if (y.length === 2) y = "20" + y;
   const dt = new Date(+y, +mo - 1, +d);
-  return dt.getMonth() === +mo - 1 && +y > 2000 && +y < 2100 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
+  return dt.getMonth() === +mo - 1 && Math.abs(dt - Date.now()) < 400 * 864e5 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
 }
 
 // Facture / ticket → même format que la lecture IA.
@@ -71,14 +99,29 @@ export function parseInvoice(text) {
   const all = plain(text);
   const store = STORES.find(s => all.includes(s)) || "";
   const items = [];
-  let pend = null; // ligne de quantité seule sur les tickets : « 2 x 1,99 »
+  let pend = null, table = false; // ligne de quantité seule sur les tickets : « 2 x 1,99 »
   for (const raw of lines) {
     const l = plain(raw);
     const qline = raw.match(/^\s*(\d{1,2})\s*[xX*]\s*(\d{1,4})[.,](\d{2})\s*(€|eur)?\s*$/);
     if (qline) { pend = { qty: +qline[1], pu: toNum(qline[2], qline[3]) }; continue; }
     if (SKIP.test(l)) { pend = null; continue; }
     const prices = [...raw.matchAll(PRICE)].map(m => ({ v: toNum(m[1], m[2]), at: m.index }));
-    if (!prices.length) continue;
+    if (!prices.length) {
+      // Bon de livraison (colonnes Code, Produit, Quantité, sans prix) : seulement sous l'en-tête du tableau
+      if (/\b(produits?|designations?|libelles?|articles?)\b/.test(l) && /\b(code|ref|quantite|qte|qt)\b/.test(l)) { table = true; continue; }
+      const bl = table && raw.match(/^.{0,6}?([a-zA-Z]{0,3}\d{3,7})\s*[|\]]?\s+(.+)$/);
+      if (bl) {
+        const rest = bl[2]; let sm = rest.match(SIZE);
+        if (sm && /^\d{1,2}\s+g$/i.test(sm[0].trim())) sm = null; // « 11 G » : quantité mal lue, pas un poids
+        let end = sm ? sm.index + sm[0].length : 0;
+        if (!sm) for (const m of rest.matchAll(/[a-zA-ZÀ-ÿ&]{2,}/g)) end = m.index + m[0].length;
+        const h = rest.slice(0, end), q = +((rest.slice(end).match(/\d+/) || [0])[0]);
+        const size = sm ? sm[0].replace(/\bgr\b/i, "g") : "";
+        const name = cleanName(sm && h.length > sm[0].length + 3 ? h.slice(0, sm.index) : h);
+        if ((name.match(/[a-zA-ZÀ-ÿ]/g) || []).length >= 3) items.push({ name: name.slice(0, 80), qty: q >= 1 && q <= 9 ? q : 1, size, cat: guessCat(name), frozen: true, price: null, _t: 0 });
+      }
+      continue;
+    }
     // Tout ce qui précède le premier prix : référence, nom, contenance, quantité
     let head = raw.slice(0, prices[0].at).replace(/\s*(€|eur)\s*$/i, "").trim();
     head = head.replace(/^\d{4,}\s+/, "");
@@ -97,8 +140,16 @@ export function parseInvoice(text) {
     else pu = total / qty;
     pend = null;
     if (!(total > 0) || total > 500) continue;
-    items.push({ name: name.slice(0, 80), qty, size, cat: guessCat(name), frozen: true, price: Math.round(pu * 100) / 100 });
+    items.push({ name: name.slice(0, 80), qty, size, cat: guessCat(name), frozen: true, price: Math.round(pu * 100) / 100, _t: total });
   }
+  // Une ligne dont le montant vaut la somme des produits qui la précèdent (HT ou TTC) est un total, pas un produit
+  let run = 0, keep = [];
+  for (const x of items) {
+    const tot = x._t > 0 && run > 0 && keep.length >= 2 && [1, 1.055, 1.1, 1.2].some(f => Math.abs(x._t - run * f) <= Math.max(0.05, run * f * 0.01));
+    if (!tot) { keep.push(x); run += x._t; }
+  }
+  items.splice(0, items.length, ...keep);
+  items.forEach(x => delete x._t);
   return { store: store ? store.replace(/\b\w/g, c => c.toUpperCase()) : "", date: findDate(text), items };
 }
 
