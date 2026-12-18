@@ -60,6 +60,7 @@ const STORES = ["thiriet", "picard", "toupargel", "agrigel", "maximo", "carrefou
 
 // Catégorie devinée d'après le nom (mêmes familles que l'appli).
 const CATS = [
+  ["entrees", /rillettes?|terrines?|\bpate\b(?! (feuillet|bris|sabl|a\b|aux|de fruits|d.amande|a tartiner))|bloc de foie|foie gras (de|entier|mi)|galantine/],
   ["feculents", /\bpdt\b|pommes? de terre|\bfrites?\b|potatoes?|pommes? (dauphines?|noisettes?|duchesses?)|croquettes? de pommes|rostis?|galettes? de pommes|puree|gratin dauphinois/],
   ["dessert", /glace|sorbet|buche|dessert|gateau|tarte|patisser|eclair|profiterole|mousse|creme brulee|macaron|cone/],
   ["poisson", /poisson|saumon|cabillaud|colin|merlu|thon|crevette|gambas|moule|noix de st|saint-jacques|calamar|seiche|lieu|sole|truite|dorade|bar\b|surimi|fruits de mer|langoust/],
@@ -78,7 +79,7 @@ const CATS = [
 const GLUED = () => CATS.map(([c, re]) => [c, new RegExp(re.source.replace(/\\b/g, "").replace(/ /g, ""))]);
 export const guessCat = name => {
   const n = plain(name); let r = CATS.find(([, re]) => re.test(n));
-  if (!r) { const g = n.replace(/\s+/g, ""); r = GLUED().find(([, re]) => re.test(g)); }
+  if (!r && /[a-z]{12,}/.test(n)) { const g = n.replace(/\s+/g, ""); r = GLUED().find(([, re]) => re.test(g)); }
   return r ? r[0] : "autre";
 };
 

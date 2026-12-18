@@ -225,11 +225,11 @@ import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.5.1";
+const VERSION="1.6";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
-const CATS=[["viande","Viande","🥩",9],["volaille","Volaille","🍗",9],["poisson","Poisson & mer","🐟",6],["legumes","Légumes","🥦",12],["feculents","Féculents","🍟",12],["fruits","Fruits","🍓",10],["plats","Plats préparés","🍲",6],["apero","Apéritif","🍢",6],["pain","Pain & viennoiserie","🥐",3],["dessert","Desserts & glaces","🍨",6],["laitier","Crèmerie","🧀",4],["sauce","Sauces & bases","🫙",6],["boisson","Boissons","🧃",12],["autre","Autre","📦",6]];
+const CATS=[["viande","Viande","🥩",9],["volaille","Volaille","🍗",9],["poisson","Poisson & mer","🐟",6],["legumes","Légumes","🥦",12],["feculents","Féculents","🍟",12],["fruits","Fruits","🍓",10],["plats","Plats préparés","🍲",6],["apero","Apéritif","🍢",6],["entrees","Entrées & terrines","🥫",4],["pain","Pain & viennoiserie","🥐",3],["dessert","Desserts & glaces","🍨",6],["laitier","Crèmerie","🧀",4],["sauce","Sauces & bases","🫙",6],["boisson","Boissons","🧃",12],["autre","Autre","📦",6]];
 const CAT=Object.fromEntries(CATS.map(c=>[c[0],{n:c[1],e:c[2],m:c[3]}]));
 const KINDS=[["freezer","Congélateur"],["fridge","Réfrigérateur"],["pantry","Réserve / placard"],["cellar","Cave"]];
 const DEF=[{id:"congel",name:"Congélateur",kind:"freezer",zones:[],o:0},{id:"frigo",name:"Réfrigérateur",kind:"fridge",zones:[],o:1}];
@@ -253,7 +253,12 @@ const FEC=[[/\bfrites?\b/,0],[/\bpotatoes?\b/,0],[/pommes? dauphines?/,1],[/pomm
 const VEG=[[/carott/,"🥕"],[/champignon|\bchamps?\b|champi|cepe|girolle|morille|pleurote/,"🍄"],[/chou-? ?fleur|brocoli|romanesco/,"🥦"],[/epinard|blette|oseille|salade|laitue|mache|roquette|\bchoux?\b|poireau|endive/,"🥬"],[/\bmais\b/,"🌽"],[/petits? pois|haricots? verts?|pois gourmands?|\bfeves?\b|edamame/,"🫛"],[/haricot|lentille|pois chiche|flageolet/,"🫘"],[/poivron/,"🫑"],[/piment/,"🌶️"],[/tomate/,"🍅"],[/courgette|concombre|cornichon/,"🥒"],[/aubergine/,"🍆"],[/oignon|echalote/,"🧅"],[/\bail\b/,"🧄"],[/pommes? de terre|patate/,"🥔"],[/potiron|citrouille|courge|butternut|potimarron/,"🎃"],[/avocat/,"🥑"],[/gingembre/,"🫚"],[/olive/,"🫒"]];
 // Icône au plus près de l'aliment : légumes selon leur nom ; féculents : frites (frites, potatoes,
 // dauphines, noisettes…) ou pomme de terre (purée, gratin, röstis…).
+const ENT=/rillettes?|terrines?|\bpate\b(?! (feuillet|bris|sabl|a\b|aux|de fruits|d.amande|a tartiner))|bloc de foie|foie gras (de|entier|mi)|galantine/;
+const SAUS=/saucisses?|merguez|chipolatas?|knacks?|chorizo|boudins?|andouillettes?|diots?|cervelas|francfort|toulouse|montbeliard|morteau/;
 const icon=i=>{const c=CAT[i.cat]||CAT.autre,n=plain(i.name);
+  if(i.cat==="entrees")return "🥫";
+  if((i.cat==="viande"||i.cat==="volaille"||i.cat==="autre")&&SAUS.test(n))return "🌭";
+  if((i.cat==="viande"||i.cat==="autre"||i.cat==="plats")&&ENT.test(n)&&!/burger|sauce/.test(n))return "🥫";
   if(i.cat==="legumes"){const r=VEG.find(([re])=>re.test(n));return r?r[1]:c.e}
   if(i.cat==="feculents")return /puree|gratin|\brostis?\b|galette|effeuill|\bpdt\b|parmentier|pommes? de terre vapeur|pommes? de terre|patate/.test(n)&&!/frite|potatoe|dauphine|noisette|duchesse|croquette/.test(n)?"🥔":"🍟";
   return c.e};
@@ -316,10 +321,13 @@ async function boot(){
   for(const o of OPS)observe(DEV.clock,o.h);
   DEV.sync=Object.assign(freshSync(),DEV.sync||{});
   READY=true;rebuild();setSync("loc","Sur cet appareil");render();
-  migrateFec();
+  migrateFec();migrateEnt();
   try{const c=await finishLogin();if(c){DEV.sync=freshSync();await idb.set("dev",DEV);toast("Dropbox connecté : synchronisation en cours");}}catch(e){toast(e.message)}
   sync();
 }
+function migrateEnt(){let done=false;try{done=localStorage.getItem("givre-ent")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-ent","1")}catch{}
+  let n=0;for(const col of ["items","catalog"])for(const [id,v] of [...S[col].entries()]){const nm=plain(v&&v.name);if(v&&["viande","autre","plats"].includes(v.cat)&&ENT.test(nm)&&!/burger|sauce/.test(nm)){put(col,id,col==="items"?{...v,cat:"entrees"}:{...v,cat:"entrees"});if(col==="items")n++}}
+  if(n)toast(`${n} produit${n>1?"s":""} reclassé${n>1?"s":""} en Entrées & terrines`)}
 function migrateFec(){let done=false;try{done=localStorage.getItem("givre-fec")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-fec","1")}catch{}
   let n=0;for(const col of ["items","catalog"])for(const [id,v] of [...S[col].entries()])if(fecOf(v)){put(col,id,{...v,cat:"feculents"});if(col==="items")n++}
   if(n)toast(`${n} produit${n>1?"s":""} reclassé${n>1?"s":""} en Féculents`)}
@@ -496,7 +504,7 @@ const gtin=s=>{s=String(s||"").trim();const m=s.match(/\/01\/(\d{8,14})/);return
 const aiCfg=()=>activeAI();
 const ask=askAI;
 const catList=CATS.map(c=>c[0]).join(", ");
-const catHint=` ("feculents" pour frites, potatoes, pommes dauphines, noisettes ou duchesses, croquettes, röstis, galettes ou purée de pommes de terre, gratin dauphinois ; "legumes" pour les autres légumes)`;
+const catHint=` ("feculents" pour frites, potatoes, pommes dauphines, noisettes ou duchesses, croquettes, röstis, galettes ou purée de pommes de terre, gratin dauphinois ; "legumes" pour les autres légumes ; "entrees" pour pâtés, rillettes, terrines et foie gras)`;
 const PRODUCT=code=>`Tu reçois la photo d'un produit alimentaire (emballage, étiquette, code-barres) qu'on range au congélateur ou au réfrigérateur.${code?` Son code-barres est ${code}.`:""}
 Réponds uniquement par un objet JSON : {"name": nom court et naturel en français, marque comprise si visible (ex. "Lasagnes bolognaise Picard"), "cat": une valeur parmi [${catList}]${catHint}, "qty": nombre d'unités visibles (1 par défaut), "size": contenance lisible ("500 g", "4 parts", "1 L") ou "", "exp": date limite (DLC, DDM, "à consommer avant") au format AAAA-MM-JJ si lisible sinon "", "frozen": true si c'est un surgelé ou une glace, "code": chiffres du code-barres si lisibles sinon ""}.`;
 const INVOICE=`Ces photos montrent une facture, un bon de livraison, un ticket de caisse ou une liste de courses (souvent de livreurs de surgelés comme Thiriet, Picard, Toupargel, Agrigel, Maximo, ou d'un supermarché).
@@ -513,7 +521,7 @@ function chooseSource(title,cb,multi){open(`<h3>${esc(title)}</h3><div class="op
   sheet.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>photo(cb,{camera:b.dataset.src==="cam"}))}
 
 // Recherche du produit : catalogue du foyer d'abord, puis la base gratuite Open Food Facts.
-const CATRULES=[["dessert",/ice-cream|glace|sorbet|dessert|cake|gateau|patisser/],["plats",/meals|plats|prepared|pizza|lasagn|quiche|ready/],["volaille",/poultr|chicken|poulet|volaille|turkey|dinde|duck|canard/],["poisson",/fish|poisson|seafood|shrimp|crevette|salmon|saumon|cod|cabillaud|mollus|crustace/],["viande",/meat|viande|beef|boeuf|pork|porc|lamb|agneau|veal|veau|sausage|saucisse|steak|minced|hache/],["pain",/bread|pain|viennoiser|croissant|brioche|baguette/],["apero",/aperitif|appetizer|amuse|snack/],["feculents",/fries|frites|potato|pomme-de-terre|puree|rosti|croquette/],["legumes",/vegetable|legume|spinach|epinard/],["fruits",/fruit|berr/],["laitier",/dair|cheese|fromage|yogurt|yaourt|butter|beurre|milk|lait|cream|creme/],["sauce",/sauce|condiment|broth|bouillon/],["boisson",/beverage|boisson|drink|juice|jus/]];
+const CATRULES=[["entrees",/rillette|terrine|foies?-gras|meat-pate|liver-pate|pates-de-viande|pates-de-campagne/],["dessert",/ice-cream|glace|sorbet|dessert|cake|gateau|patisser/],["plats",/meals|plats|prepared|pizza|lasagn|quiche|ready/],["volaille",/poultr|chicken|poulet|volaille|turkey|dinde|duck|canard/],["poisson",/fish|poisson|seafood|shrimp|crevette|salmon|saumon|cod|cabillaud|mollus|crustace/],["viande",/meat|viande|beef|boeuf|pork|porc|lamb|agneau|veal|veau|sausage|saucisse|steak|minced|hache/],["pain",/bread|pain|viennoiser|croissant|brioche|baguette/],["apero",/aperitif|appetizer|amuse|snack/],["feculents",/fries|frites|potato|pomme-de-terre|puree|rosti|croquette/],["legumes",/vegetable|legume|spinach|epinard/],["fruits",/fruit|berr/],["laitier",/dair|cheese|fromage|yogurt|yaourt|butter|beurre|milk|lait|cream|creme/],["sauce",/sauce|condiment|broth|bouillon/],["boisson",/beverage|boisson|drink|juice|jus/]];
 const catFromTags=t=>(CATRULES.find(([,re])=>re.test(t))||["autre"])[0];
 async function off(code){
   if(!/^\d{8,14}$/.test(code)||!navigator.onLine)return null;
