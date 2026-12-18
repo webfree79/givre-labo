@@ -8,8 +8,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Polices intégrées à l'appli : aucun appel à un service tiers -->
+<style>
+@font-face{font-family:Outfit;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/outfit-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/outfit-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+</style>
 <style>
 :root{color-scheme:light dark;--sky:#4fb3e8;--skyd:light-dark(#2f97d0,#1d5f8a);--bg:light-dark(#ffffff,#0b1726);--card:light-dark(#f3f8fc,#13243a);--line:light-dark(#e1ebf3,#1f3550);--ink:light-dark(#10223a,#e8f1f9);--mute:light-dark(#5b6b80,#93a6bd);--or:#ff7a1a;--red:light-dark(#d93025,#ff6b5e);--band:light-dark(#4fb3e8,#123b5c);--bandink:light-dark(#0b2035,#e8f4fc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -184,7 +191,7 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 <script type="module">
 import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js";
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
-const VERSION="1.2.1";
+const VERSION="1.2.2";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
