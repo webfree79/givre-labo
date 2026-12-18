@@ -224,10 +224,10 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 <script type="module">
 import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js";
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
-import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer, canInstall, allowInstall, installUpdate } from "./platform.js";
+import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer, openInBrowser } from "./platform.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.7.2";
+const VERSION="1.7.3";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -810,20 +810,13 @@ async function checkUpdate(manual){
   try{if(!manual&&Date.now()-(+localStorage.getItem("givre-upchk")||0)<20*3600e3)return;localStorage.setItem("givre-upchk",Date.now())}catch{}
   let r;try{r=await latestRelease()}catch{if(manual)toast("Vérification impossible (connexion ?)");return}
   if(!r.version||!newer(r.version,VERSION)){if(manual)toast("Givre est à jour (version "+VERSION+")");return}
-  open(`<h3>Nouvelle version de Givre</h3><p>La version <b>${esc(r.version)}</b> est disponible (vous avez la ${esc(VERSION)}).</p><p class="hint">Touchez « Mettre à jour » : Givre télécharge la nouvelle version, puis Android vous demande de confirmer. Votre inventaire est conservé.</p><div class="acts"><button class="btn ghost" data-close>Plus tard</button><button class="btn sky" id="upGo">Mettre à jour</button></div>`);
+  open(`<h3>Nouvelle version de Givre</h3><p>La version <b>${esc(r.version)}</b> est disponible (vous avez la ${esc(VERSION)}).</p><p class="hint">Touchez « Mettre à jour » : le navigateur télécharge la nouvelle version, puis Android vous demande de confirmer. Votre inventaire est conservé.</p><div class="acts"><button class="btn ghost" data-close>Plus tard</button><button class="btn sky" id="upGo">Mettre à jour</button></div>`);
   sheet.querySelector("[data-close]").onclick=close;$("#upGo").onclick=()=>doUpdate(r);
 }
-async function doUpdate(r){
-  if(!(await canInstall())){
-    open(`<h3>Une seule fois : autoriser Givre</h3><p>Pour installer ses mises à jour, Givre a besoin de votre accord.</p><p class="hint">Touchez « Ouvrir le réglage », activez <b>« Autoriser depuis cette source »</b>, puis revenez dans Givre avec la flèche retour.</p><div class="acts"><button class="btn ghost" data-close>Annuler</button><button class="btn sky" id="upAllow">Ouvrir le réglage</button></div>`);
-    sheet.querySelector("[data-close]").onclick=close;
-    $("#upAllow").onclick=async()=>{try{await allowInstall()}catch{}
-      const back=async()=>{document.removeEventListener("visibilitychange",back);if(document.hidden)return;if(await canInstall())doUpdate(r);else toast("Autorisation non activée")};
-      setTimeout(()=>document.addEventListener("visibilitychange",back),500)};
-    return}
-  busy("Téléchargement de la mise à jour…","Givre "+r.version);
-  try{await installUpdate(r.url,p=>{const h=sheet.querySelector(".busy .hint");if(h)h.textContent="Téléchargement… "+p+" %"});close()}
-  catch(e){open(`<h3>Mise à jour impossible</h3><p class="hint">${esc((e&&e.message)||"Erreur inconnue")}. Vérifiez la connexion et réessayez.</p><div class="acts"><button class="btn ghost" data-close>Fermer</button><button class="btn sky" id="upRe">Réessayer</button></div>`);sheet.querySelector("[data-close]").onclick=close;$("#upRe").onclick=()=>doUpdate(r)}
+function doUpdate(r){
+  openInBrowser(r.url).catch(()=>openExternal(r.url));
+  open(`<h3>Téléchargement lancé</h3><p>Le navigateur du téléphone télécharge Givre ${esc(r.version)}.</p><ol class="hint" style="padding-left:20px;margin:0"><li>Touchez la notification <b>« givre.apk »</b> en haut de l'écran (ou « Ouvrir » dans le navigateur).</li><li>Choisissez <b>« Mettre à jour »</b>.</li></ol><p class="hint">Votre inventaire est conservé.</p><div class="acts"><button class="btn sky" data-close>Compris</button></div>`);
+  sheet.querySelector("[data-close]").onclick=close;
 }
 function go(what){
   if(what==="manual")return form();

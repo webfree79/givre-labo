@@ -65,13 +65,8 @@ export async function nativeFetch(url, init = {}) {
   return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => (typeof data === "string" ? JSON.parse(data || "{}") : data) };
 }
 
-// --- Installation d'une mise à jour, directement depuis Givre --------------------------------------
-export async function canInstall() { try { return !!(await Native.canInstall()).value; } catch { return false; } }
-export async function allowInstall() { await Native.allowInstall(); }
-export async function installUpdate(url, onPct) {
-  const h = await Native.addListener("updateProgress", e => onPct && onPct(e.pct));
-  try { await Native.installUpdate({ url }); } finally { try { h.remove(); } catch {} }
-}
+// --- Ouverture dans le navigateur du téléphone (téléchargement des mises à jour) -------------------
+export async function openInBrowser(url) { if (native) await Native.openUrl({ url }); else window.open(url, "_blank"); }
 
 // --- Mises à jour (APK) ----------------------------------------------------------------------------
 const num = v => String(v).replace(/^v/i, "").split(".").map(n => parseInt(n) || 0);
