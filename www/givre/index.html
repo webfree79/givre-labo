@@ -227,7 +227,7 @@ import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js
 import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer } from "./platform.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.7";
+const VERSION="1.7.1";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -342,7 +342,11 @@ let syncing=false,again=false,stimer=null;
 function scheduleSync(ms){clearTimeout(stimer);stimer=setTimeout(sync,ms)}
 function cloud(){const c=loadConn();return c&&c.provider==="dropbox"?new Dropbox(c):null}
 const ownOps=()=>OPS.filter(o=>o.dev===DEV.installId);
-const pendingN=()=>Math.max(0,ownOps().length-Math.max(DEV.sync.uploadedOwn,0));
+// Mouvements à publier : les miens, plus ceux venus d'un fichier importé (sauvegarde, reprise hOn…)
+// dont l'appareil d'origine n'a pas de fichier en ligne. Sinon les autres appareils ne les verraient jamais.
+const cloudDevs=()=>new Set(Object.keys(DEV.sync.fileSeen||{}).map(n=>n.replace(/\.json$/,"")));
+const toPublish=()=>{const c=cloudDevs();return OPS.filter(o=>o.dev===DEV.installId||!c.has(o.dev))};
+const pendingN=()=>Math.max(0,toPublish().length-Math.max(DEV.sync.uploadedOwn,0));
 async function sync(){
   if(!READY)return;
   const pc=cloud();
@@ -366,7 +370,7 @@ async function sync(){
     }
     if(fresh.length){await idb.add(fresh);rebuild();render()}
     // 2. Publier mes mouvements dans mon propre fichier (personne d'autre ne l'écrit)
-    const mine=ownOps();
+    const mine=toPublish();
     if(mine.length!==Y.uploadedOwn||Y.nameDirty){
       await pc.write("appareils",DEV.installId+".json",JSON.stringify({app:"givre",v:1,installId:DEV.installId,name:DEV.name||"",updated:new Date().toISOString(),ops:mine}));
       Y.uploadedOwn=mine.length;Y.nameDirty=false;
