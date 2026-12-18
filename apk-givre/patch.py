@@ -35,6 +35,7 @@ sub(m, r'(\s*)</activity>', r'''
 \1</activity>''')
 sub(m, r'(<uses-permission android:name="android.permission.INTERNET" />)', r'''\1
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />''')
 
 # 4. Version et signature (clé fournie par le secret GitHub, jamais dans le dépôt)

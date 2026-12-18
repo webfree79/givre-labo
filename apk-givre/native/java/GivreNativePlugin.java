@@ -4,6 +4,14 @@ import android.annotation.SuppressLint;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -26,6 +34,7 @@ import java.nio.charset.StandardCharsets;
  * Fonctions Android dont la web app n'a pas besoin :
  *  - print : ouvre l'impression Android sur la page affichee (choisir « Enregistrer au format PDF »)
  *  - saveFile : enregistre un fichier texte dans Telechargements/Givre (sauvegardes exportees)
+ *  - installUpdate : telecharge la nouvelle version et ouvre l'installateur Android (« Mettre a jour »)
  */
 @CapacitorPlugin(name = "GivreNative")
 public class GivreNativePlugin extends Plugin {
@@ -72,5 +81,67 @@ public class GivreNativePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Enregistrement impossible : " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void canInstall(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("value", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void allowInstall(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Reglage introuvable : " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void installUpdate(final PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) { call.reject("Adresse invalide"); return; }
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                File dir = new File(getContext().getCacheDir(), "maj");
+                dir.mkdirs();
+                File apk = new File(dir, "givre.apk");
+                String target = url;
+                for (int hop = 0; hop < 6; hop++) { // GitHub redirige vers son stockage de fichiers
+                    c = (HttpURLConnection) new URL(target).openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    int code = c.getResponseCode();
+                    if (code >= 300 && code < 400) { target = new URL(new URL(target), c.getHeaderField("Location")).toString(); c.disconnect(); continue; }
+                    if (code != 200) throw new Exception("HTTP " + code);
+                    break;
+                }
+                long total = c.getContentLengthLong(), done = 0; int last = -1;
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n); done += n;
+                        if (total > 0) { int p = (int) (done * 100 / total); if (p != last) { last = p; JSObject ev = new JSObject(); ev.put("pct", p); notifyListeners("updateProgress", ev); } }
+                    }
+                }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Telechargement impossible : " + e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
     }
 }
