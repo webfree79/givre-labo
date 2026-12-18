@@ -1,8 +1,0 @@
-{
-  "appId": "fr.givre.app",
-  "appName": "Givre",
-  "webDir": "www",
-  "plugins": {
-    "CapacitorHttp": { "enabled": false }
-  }
-}
