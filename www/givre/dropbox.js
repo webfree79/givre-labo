@@ -9,6 +9,8 @@ const AUTH = "https://www.dropbox.com/oauth2/authorize";
 const TOKEN = "https://api.dropboxapi.com/oauth2/token";
 const API = "https://api.dropboxapi.com/2/";
 const CONTENT = "https://content.dropboxapi.com/2/";
+import { native, BRIDGE, sget, sset, openExternal } from "./platform.js";
+
 const KEY = "givre-dropbox";          // jetons (appareil uniquement)
 const PENDING = "givre-dropbox-pkce"; // vérificateur PKCE pendant la connexion
 
@@ -21,15 +23,15 @@ const rand = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); retu
 // En-tête Dropbox-API-Arg : JSON en ASCII uniquement
 const apiArg = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 
-export const redirectUri = () => location.origin + location.pathname;
+export const redirectUri = () => (native ? BRIDGE : location.origin + location.pathname);
 
-export function loadConn() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } }
-function saveConn(c) { try { c ? localStorage.setItem(KEY, JSON.stringify(c)) : localStorage.removeItem(KEY); } catch {} }
+export function loadConn() { try { return JSON.parse(sget(KEY) || "null"); } catch { return null; } }
+function saveConn(c) { sset(KEY, c ? JSON.stringify(c) : null); }
 
 export async function startLogin(appKey) {
   appKey = String(appKey || "").trim();
   if (!/^[a-z0-9]{8,32}$/i.test(appKey)) throw new CloudError("Clé d'application Dropbox invalide.", "config");
-  const verifier = rand(64), state = rand(24);
+  const verifier = rand(64), state = (native ? "a." : "w.") + rand(24);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   localStorage.setItem(PENDING, JSON.stringify({ verifier, state, appKey, at: Date.now() }));
   const u = new URL(AUTH);
@@ -40,14 +42,14 @@ export async function startLogin(appKey) {
   u.searchParams.set("token_access_type", "offline");
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("state", state);
-  location.href = u.href;
+  await openExternal(u.href);
 }
 
-// Retour de Dropbox : ?code=…&state=… dans l'adresse de la page.
-export async function finishLogin() {
-  const q = new URLSearchParams(location.search);
+// Retour de Dropbox : ?code=…&state=… dans l'adresse de la page (web app) ou transmis par la page relais (APK).
+export async function finishLogin(params) {
+  const q = params || new URLSearchParams(location.search);
   if (!q.has("code") && !q.has("error")) return null;
-  history.replaceState(null, "", location.pathname + location.hash);
+  if (!params) history.replaceState(null, "", location.pathname + location.hash);
   let p = null; try { p = JSON.parse(localStorage.getItem(PENDING) || "null"); } catch {}
   localStorage.removeItem(PENDING);
   if (q.get("error")) throw new CloudError("Connexion Dropbox annulée (" + q.get("error") + ").", "denied");

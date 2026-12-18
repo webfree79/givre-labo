@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* Application Android : charge le pont natif Capacitor (absent de la web app) */if(location.hostname==="localhost"&&/^https?:$/.test(location.protocol)&&!window.__noCap)document.write('<script src="capacitor.js"><\/script>')</script>
 <title>Givre</title>
 <meta name="theme-color" content="#4fb3e8">
 <link rel="manifest" href="manifest.webmanifest">
@@ -223,9 +224,10 @@ nav .tab b{position:absolute;margin-left:28px;margin-top:-4px;font-size:11px;bac
 <script type="module">
 import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js";
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
+import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer } from "./platform.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.6";
+const VERSION="1.7";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -313,6 +315,7 @@ function put(col,id,data){return commit(diffOps(col,id,data))}
 function del(col,id,before=[]){const key=PFX[col]+":"+id;if(!R[key]||R[key].del)return;return commit([...before,{t:"del",item:key}])}
 
 async function boot(){
+  await initSecure();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
   try{DEV=await idb.get("dev");OPS=(await idb.all())||[]}catch(e){toast("Stockage de l'appareil indisponible : "+((e&&e.message)||e));OPS=[]}
   if(!DEV||!DEV.installId){DEV={installId:crypto.randomUUID(),name:"",seq:0,clock:newClock(),created:new Date().toISOString()};try{await idb.set("dev",DEV)}catch{}}
@@ -322,7 +325,8 @@ async function boot(){
   DEV.sync=Object.assign(freshSync(),DEV.sync||{});
   READY=true;rebuild();setSync("loc","Sur cet appareil");render();
   migrateFec();migrateEnt();
-  try{const c=await finishLogin();if(c){DEV.sync=freshSync();await idb.set("dev",DEV);toast("Dropbox connecté : synchronisation en cours");}}catch(e){toast(e.message)}
+  const linked=async p=>{try{const c=await finishLogin(p);if(c){DEV.sync=freshSync();await idb.set("dev",DEV);close();toast("Dropbox connecté : synchronisation en cours");sync()}}catch(e){toast(e.message)}};
+  if(native){onAppUrl(linked);onResume(()=>scheduleSync(800));setTimeout(checkUpdate,4000)}else await linked();
   sync();
 }
 function migrateEnt(){let done=false;try{done=localStorage.getItem("givre-ent")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-ent","1")}catch{}
@@ -710,13 +714,13 @@ function historySheet(){
   const list=OPS.filter(o=>!o.item.startsWith("c:")).sort((a,b)=>(a.h<b.h?1:-1)).slice(0,150);
   open(`${back}<h3>Historique</h3><ul class="log">${list.map(o=>`<li><time>${esc(hDate(o.h))}</time>${esc(devName(o.dev))} · ${opText(o)}</li>`).join("")||`<li class="empty">Aucun mouvement pour l'instant.</li>`}</ul>`);
 }
-function downloadExport(name){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(exportDoc())],{type:"application/json"}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+async function downloadExport(name){const txt=JSON.stringify(exportDoc());if(native){try{const w=await saveText(name,txt,"application/json");toast("Sauvegarde enregistrée : "+w);return true}catch(e){toast(e.message||"Enregistrement impossible");return false}}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Sauvegarde exportée : "+name);return true}
 // Retour exact à l'état d'une sauvegarde : l'état actuel est sauvegardé d'abord, puis des mouvements
 // de correction sont ajoutés (rien n'est effacé de l'historique). Les autres appareils suivent à leur synchro.
 async function restoreDoc(doc){
   const d=new Date(),pc=cloud(),name="avant-restauration-"+ymd(d)+"-"+d.getTime()+".json";
   let saved=false;if(pc){try{await pc.write("sauvegardes",name,JSON.stringify(exportDoc()));saved=true}catch{}}
-  if(!saved)downloadExport("givre-"+name);
+  if(!saved)await downloadExport("givre-"+name);
   const known=new Set(OPS.map(o=>o.id)),fresh=[];absorb(fresh,(doc.ops||[]).filter(o=>o&&!known.has(o.id)),DEV.clock);OPS.push(...fresh);try{await idb.add(fresh)}catch{}rebuild();
   await commit(diffToTarget(R,doc.state||replay(doc.ops||[]),x=>x));
 }
@@ -729,7 +733,7 @@ function backupSheet(){
   open(`${back}<h3>Sauvegarde</h3><p class="hint" style="margin:-8px 0 12px">Un fichier qui contient tout l'inventaire et son historique. Gardez-le où vous voulez (cloud, e-mail, PC).</p>
 <div class="acts" style="flex-wrap:wrap"><button class="btn sky" id="bxExp">Exporter maintenant</button><label class="btn ghost" style="display:grid;place-items:center">Importer un fichier<input type="file" id="bxImp" accept="application/json,.json,text/plain,.txt,*/*" class="hide"></label></div>
 <p class="hint">Importer propose deux choix : <b>fusionner</b> (ajouter ce qui manque, sans rien perdre) ou <b>revenir à l'état</b> du fichier (une sauvegarde de l'état actuel est faite d'abord).</p>`);
-  $("#bxExp").onclick=()=>{const d=new Date(),name="givre-"+ymd(d)+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".json";downloadExport(name);toast("Sauvegarde exportée : "+name)};
+  $("#bxExp").onclick=()=>{const d=new Date(),name="givre-"+ymd(d)+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".json";downloadExport(name)};
   $("#bxImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;let doc,raw="";try{raw=await f.text();doc=readJSON(raw)}catch{const k=Math.round((f.size||0)/1024);open(`${back}<h3>Fichier illisible</h3><p class="hint">Givre n'a pas trouvé de sauvegarde dans ce fichier.</p><p class="hint">Nom : <b>${esc(f.name||"?")}</b> · ${k} Ko · type : ${esc(f.type||"inconnu")}<br>Début : <code>${esc(raw.slice(0,60).replace(/\s+/g," "))||"(vide)"}</code></p><p class="hint">Si le fichier a été ouvert ou prévisualisé avant d'être enregistré, téléchargez-le à nouveau avec « Télécharger » plutôt qu'« Ouvrir ».</p>`);return}
     if(!doc||doc.app!=="givre"||!Array.isArray(doc.ops)){toast("Ce fichier n'est pas une sauvegarde Givre");return}
     const st=doc.state||replay(doc.ops),nb=Object.entries(st).filter(([k,v])=>k.startsWith("i:")&&!v.del).length;
@@ -744,8 +748,8 @@ function syncSheet(){
   if(!c){
     let key=DROPBOX_KEY;try{key=localStorage.getItem("givre-dropbox-key")||DROPBOX_KEY}catch{}
     open(`${back}<h3>Synchronisation familiale</h3><p>Tous les appareils du foyer partagent le même inventaire, à travers votre propre stockage en ligne. Chaque appareil garde aussi tout en local et fonctionne sans connexion.</p>
-<form class="f" id="sxF"><label class="full">Service<select disabled><option>Dropbox</option></select></label><label class="full">Clé d'application Dropbox (App key, publique)<input name="k" value="${esc(key)}" autocomplete="off" placeholder="ex. abc123xyz456"></label></form>
-<p class="hint">pCloud, Google Drive et d'autres services viendront ensuite. Tous les appareils du foyer doivent se connecter au même compte Dropbox.</p>
+<form class="f" id="sxF"><label class="full">Service<select disabled><option>Dropbox</option></select></label>${native?`<input type="hidden" name="k" value="${esc(DROPBOX_KEY)}">`:`<label class="full">Clé d'application Dropbox (App key, publique)<input name="k" value="${esc(key)}" autocomplete="off" placeholder="ex. abc123xyz456"></label>`}</form>
+<p class="hint">${native?"Le navigateur du téléphone s'ouvre pour vous connecter, puis vous revenez dans Givre. ":""}Google Drive et pCloud viendront ensuite. Tous les appareils du foyer doivent se connecter au même compte Dropbox.</p>
 <div class="acts"><button class="btn sky" id="sxGo">Se connecter à Dropbox</button></div>`);
     $("#sxGo").onclick=async()=>{const k=$("#sxF [name=k]").value.trim();try{localStorage.setItem("givre-dropbox-key",k)}catch{}try{await startLogin(k)}catch(e){toast(e.message)}};
     return;
@@ -790,10 +794,20 @@ ${P.nokey?"":`<div class="paid"><b>Service payant</b> Il faut un compte dévelop
 }
 function deviceSheet(){
   open(`${back}<h3>Cet appareil</h3><form class="f" id="dvF"><label class="full">Nom affiché dans l'historique<input name="n" maxlength="40" value="${esc(DEV.name||"")}" placeholder="Téléphone d'Hervé"></label></form>
-<dl class="kv"><dt>Identifiant</dt><dd>${esc(DEV.installId)}</dd><dt>Installé le</dt><dd>${esc(new Date(DEV.created||Date.now()).toLocaleString("fr-FR"))}</dd><dt>Mouvements</dt><dd>${OPS.length}</dd><dt>Version</dt><dd>${VERSION}</dd></dl>
-<div class="acts"><button class="btn sky" id="dvOk">Enregistrer</button></div>`);
+<dl class="kv"><dt>Identifiant</dt><dd>${esc(DEV.installId)}</dd><dt>Installé le</dt><dd>${esc(new Date(DEV.created||Date.now()).toLocaleString("fr-FR"))}</dd><dt>Mouvements</dt><dd>${OPS.length}</dd><dt>Version</dt><dd>${VERSION}${native?" · application Android":" · web app"}</dd></dl>
+<div class="acts">${native?`<button class="btn ghost" id="dvUp">Vérifier les mises à jour</button>`:""}<button class="btn sky" id="dvOk">Enregistrer</button></div>`);
+  if(native)$("#dvUp").onclick=()=>checkUpdate(true);
   $("#dvOk").onclick=async()=>{DEV.name=$("#dvF [name=n]").value.trim().slice(0,40);DEV.sync.nameDirty=true;try{await idb.set("dev",DEV)}catch{}close();toast("Nom enregistré");scheduleSync(500)};
   $("#dvF").onsubmit=e=>{e.preventDefault();$("#dvOk").click()};
+}
+// Mises à jour de l'application Android : une vérification par jour, ou à la demande.
+async function checkUpdate(manual){
+  if(!native)return;
+  try{if(!manual&&Date.now()-(+localStorage.getItem("givre-upchk")||0)<20*3600e3)return;localStorage.setItem("givre-upchk",Date.now())}catch{}
+  let r;try{r=await latestRelease()}catch{if(manual)toast("Vérification impossible (connexion ?)");return}
+  if(!r.version||!newer(r.version,VERSION)){if(manual)toast("Givre est à jour (version "+VERSION+")");return}
+  open(`<h3>Nouvelle version de Givre</h3><p>La version <b>${esc(r.version)}</b> est disponible (vous avez la ${esc(VERSION)}).</p><p class="hint">Touchez « Télécharger », puis ouvrez le fichier reçu et choisissez « Mettre à jour ». Votre inventaire est conservé.</p><div class="acts"><button class="btn ghost" data-close>Plus tard</button><button class="btn sky" id="upGo">Télécharger</button></div>`);
+  sheet.querySelector("[data-close]").onclick=close;$("#upGo").onclick=()=>{openExternal(r.url);close()};
 }
 function go(what){
   if(what==="manual")return form();
@@ -822,7 +836,7 @@ $("#tabShop").onclick=()=>{ui.tab="shop";render()};
 $("#val").onclick=()=>{ui.tab="report";render();scrollTo(0,0)};
 $("#repBack").onclick=()=>{ui.tab="stock";render()};
 $("#repBody").onclick=e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;const it=S.items.get(tr.dataset.id);if(it)form(it,tr.dataset.id)};
-$("#repPdf").onclick=()=>{const t=document.title;document.title="Inventaire Givre "+today();try{window.print()}catch{toast("Impression indisponible sur ce navigateur")}setTimeout(()=>{document.title=t},1500)};
+$("#repPdf").onclick=()=>{if(native){printPage("Inventaire Givre "+today()).catch(e=>toast(e.message||"Impression impossible"));return}const t=document.title;document.title="Inventaire Givre "+today();try{window.print()}catch{toast("Impression indisponible sur ce navigateur")}setTimeout(()=>{document.title=t},1500)};
 $("#shopForm").onsubmit=e=>{e.preventDefault();addShop($("#shopIn").value);$("#shopIn").value=""};
 $("#shopList").onclick=e=>{const li=e.target.closest("li[data-id]");if(!li)return;const id=li.dataset.id,x=S.shop.get(id);if(!x)return;
   if(e.target.matches("input[type=checkbox]"))put("shop",id,{...x,done:e.target.checked});
@@ -835,7 +849,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 addEventListener("online",()=>sync());
 addEventListener("offline",()=>{if(READY&&cloud())setSync("wait","Hors ligne"+(pendingN()?" · "+pendingN()+" en attente":""))});
 setInterval(()=>{if(document.visibilityState==="visible")sync()},60000);
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(!native&&"serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>

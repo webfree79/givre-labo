@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Givre – connexion</title>
+<style>
+body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#4fb3e8;color:#0b2035;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box;text-align:center}
+a{display:inline-block;margin-top:18px;background:#0b2035;color:#fff;text-decoration:none;font-weight:600;padding:16px 26px;border-radius:14px}
+</style>
+</head>
+<body>
+<div>
+  <h1 style="margin:0 0 8px">Connexion réussie</h1>
+  <p id="msg">Retour vers Givre…</p>
+  <a id="back" href="./" hidden>Revenir dans Givre</a>
+</div>
+<script>
+// Page relais : le service de stockage y renvoie après la connexion (?code=…&state=…).
+// Elle transmet la réponse à l'application Givre (APK) ou à la web app, puis s'efface de l'historique.
+(function () {
+  var q = location.search.slice(1);
+  history.replaceState(null, "", location.pathname);
+  var state = new URLSearchParams(q).get("state") || "";
+  var back = document.getElementById("back"), msg = document.getElementById("msg");
+  if (!q) { msg.textContent = "Aucune réponse reçue."; back.hidden = false; return; }
+  if (new URLSearchParams(q).get("error")) document.querySelector("h1").textContent = "Connexion annulée";
+  if (state.indexOf("a.") === 0) {
+    var target = "fr.givre.app://oauth?" + q;
+    back.href = target; back.hidden = false;
+    msg.textContent = "Si Givre ne s'ouvre pas tout seul, touchez le bouton.";
+    location.href = target;
+  } else {
+    location.replace("./?" + q);
+  }
+})();
+</script>
+</body>
+</html>

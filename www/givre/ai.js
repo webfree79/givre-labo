@@ -25,18 +25,20 @@ export const PROVIDERS = {
   },
 };
 
+import { native, sget, sset, nativeFetch } from "./platform.js";
+
 const STORE = "givre-ai";
 
 // Configuration : {provider, keys:{…}, models:{…}}. Reprend l'ancien format {key, model} (Anthropic).
 export function loadAI() {
   let c = {};
-  try { c = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch {}
+  try { c = JSON.parse(sget(STORE) || "{}"); } catch {}
   if (c.key && !c.keys) c = { provider: "anthropic", keys: { anthropic: c.key }, models: { anthropic: c.model } };
   c.provider = PROVIDERS[c.provider] ? c.provider : "local";
   c.keys = c.keys || {}; c.models = c.models || {};
   return c;
 }
-export function saveAI(c) { try { localStorage.setItem(STORE, JSON.stringify(c)); } catch {} }
+export function saveAI(c) { sset(STORE, JSON.stringify(c)); }
 export function activeAI() {
   const c = loadAI(), p = c.provider;
   if (PROVIDERS[p].nokey) return { provider: p, key: "local", model: "" };
@@ -47,6 +49,8 @@ const b64 = blob => new Promise((ok, ko) => { const f = new FileReader(); f.onlo
 const mimeOf = b => /^image\/(jpeg|png|webp|gif)$/.test(b.type) ? b.type : "image/jpeg";
 
 async function call(url, init) {
+  // Dans l'APK, Mistral passe par le réseau du téléphone (il refuse les appels venant d'une page web).
+  if (native && url.startsWith("https://api.mistral.ai/")) { try { return await nativeFetch(url, init); } catch { throw { code: navigator.onLine ? "api" : "offline" }; } }
   try { return await fetch(url, init); }
   catch {
     // Pas de réponse : hors ligne, ou service qui refuse les appels venant d'une page web (CORS).
