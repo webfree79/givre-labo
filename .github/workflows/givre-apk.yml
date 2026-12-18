@@ -1,0 +1,93 @@
+name: Givre – application Android
+
+# Construit l'APK de Givre à partir de la web app (www/givre) et le publie dans « Releases ».
+# Lien de téléchargement stable : https://github.com/<compte>/<dépôt>/releases/latest/download/givre.apk
+on:
+  push:
+    branches: [main]
+    paths: ["www/givre/**", "apk-givre/**", ".github/workflows/givre-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: givre-apk
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apk-givre/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Numéro de version (lu dans www/givre/index.html)
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'const VERSION="\K[0-9.]+' www/givre/index.html)
+          [ -n "$V" ] || { echo "::error::VERSION introuvable dans www/givre/index.html"; exit 1; }
+          IFS=. read -r a b c <<< "$V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$(( a*10000 + ${b:-0}*100 + ${c:-0} ))" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "exists=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Clé de signature (secret GIVRE_KEYSTORE)
+        env:
+          KS: ${{ secrets.GIVRE_KEYSTORE }}
+        run: |
+          [ -n "$KS" ] || { echo "::error::Le secret GIVRE_KEYSTORE est absent : Settings > Secrets and variables > Actions."; exit 1; }
+          echo "$KS" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/givre.keystore"
+
+      - name: Projet Android
+        working-directory: apk-givre
+        env:
+          GIVRE_VERSION: ${{ steps.v.outputs.version }}
+          GIVRE_CODE: ${{ steps.v.outputs.code }}
+        run: |
+          npm ci
+          rm -rf www android
+          cp -r ../www/givre www
+          cp node_modules/@capacitor/core/dist/capacitor.js www/
+          npx cap add android
+          python3 patch.py
+
+      - name: Compiler
+        working-directory: apk-givre/android
+        env:
+          KS_FILE: ${{ runner.temp }}/givre.keystore
+          KS_PASS: givre-keystore
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/givre.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: givre-apk
+          path: ${{ runner.temp }}/givre.apk
+          retention-days: 30
+
+      - name: Publier dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          if [ "${{ steps.v.outputs.exists }}" = "1" ]; then
+            gh release upload "v$V" "$RUNNER_TEMP/givre.apk" --clobber
+          else
+            gh release create "v$V" "$RUNNER_TEMP/givre.apk" --title "Givre $V" --latest \
+              --notes "Application Android Givre $V. Téléchargement : givre.apk ci-dessous."
+          fi
