@@ -49,6 +49,11 @@ header svg.frost{position:absolute;right:-30px;top:-20px;width:190px;opacity:.22
 .stats .num{font-size:38px;font-weight:700;display:block}
 .stats small{font-size:13px;font-weight:500;opacity:.85}
 .stats button[aria-pressed=true] small{text-decoration:underline;text-underline-offset:3px}
+.val.meal{margin-top:8px}
+.ml{list-style:none;margin:4px 0 0;padding:0}.ml li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.ml li:last-child{border:0}
+.ml .ic{width:44px;height:44px;font-size:23px}.ml .tx{flex:1;min-width:0}.ml .tx small{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.ml .tx strong{display:block;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml .tx span{font-size:13px;color:var(--mute)}
+.ml .tx em{font-style:normal;font-weight:600;color:light-dark(#b34a00,#ffa25c)}.ml button.mini{flex:none;width:44px;height:44px;border-radius:12px;background:var(--card);font-size:18px}.ml .none{color:var(--mute);font-size:14px;padding:12px 0}
+.mseg{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:14px;margin:0 0 6px}.mseg button{flex:1;min-height:40px;border-radius:10px;font-weight:600;font-size:14.5px}.mseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .val{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;max-width:760px;margin:12px auto 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.3);font-size:14px;font-weight:500;text-align:left;min-height:44px}.val b{font-family:Outfit,system-ui,sans-serif;font-size:17px;font-weight:700}.val span:last-child{font-weight:600;white-space:nowrap}
 .stats .warn .num{color:light-dark(#b34a00,#ffa25c)}.stats .bad .num{color:light-dark(#a3190f,#ff8a80)}
 </style>
@@ -66,6 +71,7 @@ header svg.frost{position:absolute;right:-30px;top:-20px;width:190px;opacity:.22
     <button data-f="exp" class="bad"><span class="num" id="nExp">0</span><small>périmés</small></button>
   </div>
   <button class="val" id="val"></button>
+  <button class="val meal" id="mealBtn"><span>🍽️ <b>Qu'est-ce qu'on mange ?</b></span><span>Idées ›</span></button>
 </header>
 
 <style>
@@ -227,7 +233,7 @@ import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js
 import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer, openInBrowser } from "./platform.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
 import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.7.3";
+const VERSION="1.8";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -659,6 +665,58 @@ async function pricesFromInvoice(files){
     commit(ops);close();toast(done.size?`${done.size} prix mis à jour`:"Aucun changement")};
 }
 
+/* ---------- Qu'est-ce qu'on mange ? (sans IA) ----------
+   Idées tirées du stock, en privilégiant ce dont la date limite approche. */
+const MEAL={entree:["entrees","apero"],plat:["plats","viande","volaille","poisson"],side:["legumes","feculents"],dessert:["dessert","fruits"]};
+const MEAL_T={entree:"Entrée",plat:"Plat principal",side:"Accompagnement",dessert:"Dessert"};
+const PROT=new Set(["viande","volaille","poisson"]);
+let meal=null;
+// Un pâté ou des rillettes rangés en Viandes restent une entrée, pas un plat.
+const isEnt=i=>i.cat==="entrees"||(ENT.test(plain(i.name))&&!/burger|sauce/.test(plain(i.name)));
+function mealPool(course){const cats=new Set(MEAL[course]);return [...S.items.entries()].map(([id,v])=>({id,...v})).filter(i=>(Number(i.qty)||0)>0&&(course==="entree"?cats.has(i.cat)||isEnt(i):course==="plat"?cats.has(i.cat)&&!isEnt(i):cats.has(i.cat)))}
+function mealPick(course,avoid){
+  const all=mealPool(course).filter(i=>!meal||!Object.values(meal.pick).some(p=>p&&p.id===i.id)||(meal.pick[course]&&meal.pick[course].id===i.id));
+  if(!all.length)return null;
+  let pool=all.filter(i=>!avoid.has(i.id));if(!pool.length){avoid.clear();pool=all.filter(i=>!meal.pick[course]||i.id!==meal.pick[course].id);if(!pool.length)pool=all}
+  const key=i=>{const n=days(i.exp);return n===null?400:Math.max(n,-30)};
+  pool.sort((a,b)=>key(a)-key(b)||a.name.localeCompare(b.name,"fr"));
+  const top=pool.slice(0,4),w=top.map((_,k)=>4-k),r=Math.random()*w.reduce((a,b)=>a+b,0);
+  let acc=0;for(let k=0;k<top.length;k++){acc+=w[k];if(r<acc)return top[k]}return top[0];
+}
+function mealRoll(course){const a=meal.avoid[course]||(meal.avoid[course]=new Set());const p=mealPick(course,a);meal.pick[course]=p;if(p)a.add(p.id);
+  if(course==="plat"){if(p&&PROT.has(p.cat)){if(!meal.pick.side&&!meal.noSide)mealRoll("side")}else meal.pick.side=null}}
+function mealSheet(mode){
+  if(!meal||mode){let m=mode;if(!m){try{m=localStorage.getItem("givre-menu")}catch{}}m=m==="menu"?"menu":"plat";try{localStorage.setItem("givre-menu",m)}catch{}
+    meal={mode:m,pick:{},avoid:{},noSide:false};for(const c of (m==="menu"?["entree","plat","dessert"]:["plat"]))mealRoll(c)}
+  const order=meal.mode==="menu"?["entree","plat","side","dessert"]:["plat","side"];
+  const line=c=>{const i=meal.pick[c];if(c==="side"&&!(meal.pick.plat&&PROT.has(meal.pick.plat.cat)))return "";
+    if(!i)return c==="side"?(meal.noSide?`<li><div class="tx"><small>${MEAL_T[c]}</small><span>Sans accompagnement</span></div><button class="mini" data-roll="side" aria-label="Proposer un accompagnement">＋</button></li>`:""):`<li><div class="tx"><small>${MEAL_T[c]}</small><div class="none">Rien en stock pour cette rubrique</div></div></li>`;
+    const n=days(i.exp),when=i.exp?(n<0?`<em>Date dépassée</em>`:n<=30?`<em>À consommer dans ${n} j</em>`:"jusqu'au "+fmt(i.exp)):"";
+    const where=[pname(pid(i)),i.zone].filter(Boolean).join(" · ");
+    return `<li><div class="ic">${icon(i)}</div><div class="tx"><small>${MEAL_T[c]}</small><strong>${esc(i.name)}</strong><span>${esc(where)}${when?" · "+when:""}${i.qty>1?" · "+i.qty+" en stock":""}</span></div><button class="mini" data-roll="${c}" aria-label="Autre idée">↻</button>${c!=="plat"?`<button class="mini" data-drop="${c}" aria-label="Retirer">✕</button>`:""}</li>`};
+  const chosen=order.map(c=>meal.pick[c]).filter(Boolean);
+  open(`<h3>Qu'est-ce qu'on mange ?</h3>
+<div class="mseg" role="group"><button data-mode="plat" aria-pressed="${meal.mode==="plat"}">Plat principal</button><button data-mode="menu" aria-pressed="${meal.mode==="menu"}">Menu complet</button></div>
+<ul class="ml">${order.map(line).join("")}</ul>
+<p class="hint">Givre propose d'abord ce dont la date limite approche. Touchez ↻ pour une autre idée.</p>
+<div class="acts"><button class="btn ghost" data-close>Fermer</button><button class="btn sky" id="mlOk" ${chosen.length?"":"disabled"}>On prend ce menu</button></div>`);
+  sheet.querySelector("[data-close]").onclick=close;
+  sheet.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>mealSheet(b.dataset.mode));
+  sheet.querySelectorAll("[data-roll]").forEach(b=>b.onclick=()=>{const c=b.dataset.roll;if(c==="side")meal.noSide=false;mealRoll(c);mealSheet()});
+  sheet.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>{const c=b.dataset.drop;meal.pick[c]=null;if(c==="side")meal.noSide=true;mealSheet()});
+  $("#mlOk").onclick=()=>mealConfirm(chosen);
+}
+function mealConfirm(list){
+  open(`<h3>Sortir ces produits du congélateur ?</h3><ul class="ml">${list.map(i=>`<li><div class="ic">${icon(i)}</div><div class="tx"><strong>${esc(i.name)}</strong><span>${esc([pname(pid(i)),i.zone].filter(Boolean).join(" · "))} · 1 sur ${i.qty}</span></div></li>`).join("")}</ul>
+<p class="hint">Une unité de chaque produit est retirée du stock. Un produit qui arrive à zéro va dans la corbeille, comme d'habitude.</p>
+<div class="acts"><button class="btn ghost" id="mlBack">Retour</button><button class="btn sky" id="mlGo">Sortir ${list.length} produit${list.length>1?"s":""}</button></div>`);
+  $("#mlBack").onclick=()=>mealSheet();
+  $("#mlGo").onclick=()=>{const before=[];
+    for(const p of list){const it=S.items.get(p.id);if(!it)continue;before.push([p.id,{...it}]);
+      if((Number(it.qty)||0)>1)put("items",p.id,{...it,qty:it.qty-1});else del("items",p.id,[{t:"mv",item:"i:"+p.id,d:-(Number(it.qty)||1)}])}
+    meal=null;close();toast(`Bon appétit ! ${before.length} produit${before.length>1?"s":""} sorti${before.length>1?"s":""}`,[["Annuler",()=>before.forEach(([id,v])=>put("items",id,v))]])};
+}
+
 function placesSheet(){
   let list=places().map(p=>({...p,zones:[...p.zones]}));
   const count=id=>[...S.items.values()].filter(i=>pid(i)===id).length;
@@ -843,6 +901,7 @@ $("#list").onclick=e=>{const li=e.target.closest("li[data-id]");if(!li)return;co
 $("#tabStock").onclick=()=>{ui.tab="stock";render()};
 $("#tabShop").onclick=()=>{ui.tab="shop";render()};
 $("#val").onclick=()=>{ui.tab="report";render();scrollTo(0,0)};
+$("#mealBtn").onclick=()=>mealSheet();
 $("#repBack").onclick=()=>{ui.tab="stock";render()};
 $("#repBody").onclick=e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;const it=S.items.get(tr.dataset.id);if(it)form(it,tr.dataset.id)};
 $("#repPdf").onclick=()=>{if(native){printPage("Inventaire Givre "+today()).catch(e=>toast(e.message||"Impression impossible"));return}const t=document.title;document.title="Inventaire Givre "+today();try{window.print()}catch{toast("Impression indisponible sur ce navigateur")}setTimeout(()=>{document.title=t},1500)};
