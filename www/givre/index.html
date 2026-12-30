@@ -232,8 +232,8 @@ import { newClock, tick, observe, absorb, replay, diffToTarget } from "./sync.js
 import { Dropbox, loadConn, startLogin, finishLogin, logout } from "./dropbox.js";
 import { native, initSecure, onAppUrl, onResume, saveText, printPage, openExternal, latestRelease, newer, openInBrowser } from "./platform.js";
 import { PROVIDERS, loadAI, saveAI, activeAI, askAI } from "./ai.js";
-import { ocrText, parseInvoice, parseProduct } from "./ocr.js";
-const VERSION="1.8";
+import { ocrText, parseInvoice, parseProduct, niceName } from "./ocr.js";
+const VERSION="1.8.1";
 // Clé publique de l'application Dropbox du foyer (ce n'est pas un secret).
 const DROPBOX_KEY="wwcbuiandy450k9";
 {
@@ -330,11 +330,16 @@ async function boot(){
   for(const o of OPS)observe(DEV.clock,o.h);
   DEV.sync=Object.assign(freshSync(),DEV.sync||{});
   READY=true;rebuild();setSync("loc","Sur cet appareil");render();
-  migrateFec();migrateEnt();
+  migrateFec();migrateEnt();migrateNames();
   const linked=async p=>{try{const c=await finishLogin(p);if(c){DEV.sync=freshSync();await idb.set("dev",DEV);close();toast("Dropbox connecté : synchronisation en cours");sync()}}catch(e){toast(e.message)}};
   if(native){onAppUrl(linked);onResume(()=>scheduleSync(800));setTimeout(checkUpdate,4000)}else await linked();
   sync();
 }
+// Une fois par appareil : remet en forme les noms écrits en MAJUSCULES (factures déjà importées).
+function migrateNames(){let done=false;try{done=localStorage.getItem("givre-names")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-names","1")}catch{}
+  const before=[];for(const col of ["items","catalog"])for(const [id,v] of [...S[col].entries()]){const n=niceName(v&&v.name);if(v&&n&&n!==v.name){before.push([col,id,{...v}]);put(col,id,{...v,name:n})}}
+  const k=before.filter(b=>b[0]==="items").length;
+  if(k)toast(`${k} nom${k>1?"s":""} remis en forme (majuscules)`,[["Annuler",()=>before.forEach(([c,id,v])=>{const cur=S[c].get(id);if(cur)put(c,id,{...cur,name:v.name})})]])}
 function migrateEnt(){let done=false;try{done=localStorage.getItem("givre-ent")==="1"}catch{}if(done)return;try{localStorage.setItem("givre-ent","1")}catch{}
   let n=0;for(const col of ["items","catalog"])for(const [id,v] of [...S[col].entries()]){const nm=plain(v&&v.name);if(v&&["viande","autre","plats"].includes(v.cat)&&ENT.test(nm)&&!/burger|sauce/.test(nm)){put(col,id,col==="items"?{...v,cat:"entrees"}:{...v,cat:"entrees"});if(col==="items")n++}}
   if(n)toast(`${n} produit${n>1?"s":""} reclassé${n>1?"s":""} en Entrées & terrines`)}
@@ -595,7 +600,7 @@ async function fromProductPhoto(files,mode){
     if(isLocal()){const prog=ocrBusy("Lecture de l'emballage…");let t;try{t=await ocrText([await shrink(file,2000)],prog)}catch{throw{code:"ocr"}}r=parseProduct(t);r.frozen=true}
     else r=await ask(PRODUCT(""),[await shrink(file)]);
     const c=String(r.code||"").replace(/\D/g,"");const hit=c&&S.catalog.get(c);
-    form({name:r.name||(hit&&hit.name)||"",cat:normCat((hit&&hit.cat)||r.cat),qty:parseInt(r.qty)||1,size:r.size||(hit&&hit.size)||"",exp:/^\d{4}-\d\d-\d\d$/.test(r.exp)?r.exp:"",loc:r.frozen===false?firstOf("fridge"):firstOf("freezer"),code:c});
+    form({name:niceName(r.name||(hit&&hit.name)||""),cat:normCat((hit&&hit.cat)||r.cat),qty:parseInt(r.qty)||1,size:r.size||(hit&&hit.size)||"",exp:/^\d{4}-\d\d-\d\d$/.test(r.exp)?r.exp:"",loc:r.frozen===false?firstOf("fridge"):firstOf("freezer"),code:c});
   }catch(e){form();toast(failMsg(e))}
 }
 
@@ -610,7 +615,7 @@ async function readInvoice(files){
 async function fromInvoice(files){
   busy(files.length>1?`Lecture de ${files.length} pages…`:"Lecture du document…",isLocal()?"Lecture sur l'appareil, sans IA":"L'IA repère chaque produit, cela prend quelques secondes");
   try{const r=await readInvoice(files);
-    const items=(r.items||[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),qty:Math.max(1,parseInt(x.qty)||1),size:String(x.size||""),cat:normCat(x.cat),price:num(x.price),loc:x.frozen===false?firstOf("fridge"):firstOf("freezer"),on:true}));
+    const items=(r.items||[]).filter(x=>x&&x.name).map(x=>({name:niceName(String(x.name)),qty:Math.max(1,parseInt(x.qty)||1),size:String(x.size||""),cat:normCat(x.cat),price:num(x.price),loc:x.frozen===false?firstOf("fridge"):firstOf("freezer"),on:true}));
     if(!items.length){open(`<h3>Aucun produit trouvé</h3><p class="hint">Essayez une photo bien à plat, éclairée, avec toute la liste visible.</p><div class="acts"><button class="btn sky" data-go="invoice">Réessayer</button></div>`);return}
     review(items,r.store,/^\d{4}-\d\d-\d\d$/.test(r.date)?r.date:today());
   }catch(e){open(`<h3>Lecture impossible</h3><p class="hint">${esc(failMsg(e))}</p><div class="acts"><button class="btn ghost" data-close>Fermer</button><button class="btn sky" data-go="invoice">Réessayer</button></div>`);sheet.querySelector("[data-close]").onclick=close}
@@ -691,7 +696,7 @@ function mealSheet(mode){
   const order=meal.mode==="menu"?["entree","plat","side","dessert"]:["plat","side"];
   const line=c=>{const i=meal.pick[c];if(c==="side"&&!(meal.pick.plat&&PROT.has(meal.pick.plat.cat)))return "";
     if(!i)return c==="side"?(meal.noSide?`<li><div class="tx"><small>${MEAL_T[c]}</small><span>Sans accompagnement</span></div><button class="mini" data-roll="side" aria-label="Proposer un accompagnement">＋</button></li>`:""):`<li><div class="tx"><small>${MEAL_T[c]}</small><div class="none">Rien en stock pour cette rubrique</div></div></li>`;
-    const n=days(i.exp),when=i.exp?(n<0?`<em>Date dépassée</em>`:n<=30?`<em>À consommer dans ${n} j</em>`:"jusqu'au "+fmt(i.exp)):"";
+    const n=days(i.exp),when=i.exp?(n<0?`<em>Date dépassée de ${-n} j · à vérifier</em>`:n<=30?`<em>À consommer dans ${n} j</em>`:"jusqu'au "+fmt(i.exp)):"";
     const where=[pname(pid(i)),i.zone].filter(Boolean).join(" · ");
     return `<li><div class="ic">${icon(i)}</div><div class="tx"><small>${MEAL_T[c]}</small><strong>${esc(i.name)}</strong><span>${esc(where)}${when?" · "+when:""}${i.qty>1?" · "+i.qty+" en stock":""}</span></div><button class="mini" data-roll="${c}" aria-label="Autre idée">↻</button>${c!=="plat"?`<button class="mini" data-drop="${c}" aria-label="Retirer">✕</button>`:""}</li>`};
   const chosen=order.map(c=>meal.pick[c]).filter(Boolean);

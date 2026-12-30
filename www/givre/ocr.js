@@ -161,3 +161,53 @@ export function parseProduct(text) {
   const dlc = String(text).match(/(?:a consommer|a consommer de preference|avant|dlc|ddm|exp)[^0-9]{0,40}(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/i);
   return { name, cat: guessCat(name), size: (text.match(SIZE) || [""])[0], exp: findDate(dlc ? dlc[1] : "") };
 }
+
+// --- Mise en forme des noms écrits en MAJUSCULES (factures, bons de livraison) ----------------------
+// « EPINARDS BRANCHE CREME OF 600G » → « Épinards branche crème OF 600 g ».
+// Les accents ne sont rétablis que pour des mots courants sans ambiguïté.
+const ACC = {
+  epinard: "épinard", epinards: "épinards", creme: "crème", cremes: "crèmes", poelee: "poêlée", poelees: "poêlées",
+  foret: "forêt", forestiere: "forestière", puree: "purée", legume: "légume", legumes: "légumes", cereales: "céréales",
+  hache: "haché", haches: "hachés", hachee: "hachée", hachees: "hachées", emince: "émincé", eminces: "émincés",
+  cotelette: "côtelette", cotelettes: "côtelettes", roti: "rôti", rotis: "rôtis", buche: "bûche", buches: "bûches",
+  feuillete: "feuilleté", feuilletee: "feuilletée", feuilletes: "feuilletés", feuilletees: "feuilletées",
+  peche: "pêche", peches: "pêches", saute: "sauté", sautes: "sautés", sautee: "sautée", marine: "mariné", marinee: "marinée",
+  marines: "marinés", pane: "pané", panes: "panés", panee: "panée", panees: "panées", fume: "fumé", fumes: "fumés", fumee: "fumée",
+  incurve: "incurvé", incurvees: "incurvées", incurves: "incurvés", effeuille: "effeuillé", effeuilles: "effeuillés",
+  epice: "épicé", epices: "épicés", epicee: "épicée", gratine: "gratiné", gratinee: "gratinée", gratines: "gratinés",
+  delice: "délice", delices: "délices", celeri: "céleri", brocoli: "brocoli", mache: "mâche", gateau: "gâteau", gateaux: "gâteaux",
+  glacee: "glacée", glacees: "glacées", glace: "glace", petale: "pétale", petales: "pétales", fraiche: "fraîche", fraiches: "fraîches",
+  frais: "frais", agneau: "agneau", noel: "Noël", saint: "saint", cepe: "cèpe", cepes: "cèpes", chevre: "chèvre",
+  emmental: "emmental", provencale: "provençale", provencales: "provençales", lardons: "lardons", boeuf: "bœuf",
+  oeuf: "œuf", oeufs: "œufs", entrecote: "entrecôte", entrecotes: "entrecôtes", parmentier: "parmentier", pates: "pâtes",
+  mediterraneenne: "méditerranéenne", sechees: "séchées", seches: "séchés", grille: "grillé", grilles: "grillés", grillee: "grillée",
+  grillees: "grillées", farci: "farci", farcies: "farcies", aperitif: "apéritif", aperitifs: "apéritifs", apero: "apéro",
+  chataigne: "châtaigne", chataignes: "châtaignes", creole: "créole", thai: "thaï", pole: "pôle",
+};
+const LETTERS = /[A-Za-zÀ-ÿ]/g;
+export function niceName(s) {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  s = s.replace(/([A-Za-zÀ-ÿ])(\d+(?:[.,]\d+)?(?:KG|GR|G|CL|ML|L))\b/gi, "$1 $2"); // APERITIF180G → APERITIF 180G
+  const L = s.match(LETTERS) || [], up = L.filter(c => c === c.toUpperCase() && c !== c.toLowerCase()).length;
+  if (L.length < 4 || up / L.length < 0.7) return s; // déjà écrit normalement : on n'y touche pas
+  let first = true;
+  const out = s.split(" ").map((w, idx) => {
+    if (/^st$/i.test(w)) { first = false; return idx ? "St" : "St"; }
+    // Contenances : 600G → 600 g, 1KG → 1 kg, 2X125G → 2 x 125 g
+    const m = w.match(/^(\d+(?:[.,]\d+)?)(KG|G|GR|L|CL|ML)$/i);
+    if (idx === 0 && /^\d/.test(w)) first = false; // « 4 effeuillés » : pas de majuscule après un nombre
+    if (m) { first = false; return m[1] + " " + m[2].toLowerCase().replace("gr", "g"); }
+    if (/^x$/i.test(w)) return "x";
+    const core = w.replace(/[^A-Za-zÀ-ÿ]/g, "");
+    let r;
+    if (core.length >= 2 && core.length <= 3 && !/[AEIOUYÀ-ÿ]/i.test(core)) r = w; // PDT, BRK… : abréviation gardée
+    else if (/^(IQF|MSC|AOP|IGP|AOC|BIO|VF|VBF|OF|FR|RG|UHT)$/i.test(core)) r = w.toUpperCase();
+    else {
+      const low = w.toLowerCase(), key = low.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "");
+      r = ACC[key] ? low.replace(/[a-zà-ÿ]+/, ACC[key]) : low;
+    }
+    if (first && /[a-zà-ÿ]/i.test(r)) { r = r.replace(/[a-zà-ÿœ]/, c => c.toUpperCase()); first = false; }
+    return r;
+  });
+  return out.join(" ");
+}
